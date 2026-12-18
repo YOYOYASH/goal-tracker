@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams } from "wouter";
 import { CheckCircle2, Lock, Send, Zap } from "lucide-react";
 import { apiFetch } from "../lib/api";
 import type { BuddyReaction, PublicShareData } from "../types/spark";

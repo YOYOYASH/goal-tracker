@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CheckCircle2, Copy, Sparkles } from "lucide-react";
 import { apiFetch } from "../lib/api";
@@ -14,7 +14,7 @@ import type {
 } from "../types/spark";
 
 export function SundayReviewPage() {
-  const navigate = useNavigate();
+  const [, navigate] = useLocation();
   const qc = useQueryClient();
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [selectedWeek, setSelectedWeek] = useState<number | null>(null);

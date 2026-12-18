@@ -1,19 +1,20 @@
-import { describe, expect, it } from "vitest";
-import { formatSkipReason, hexToPastelBg, snapMinutesTo15 } from "./time";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { formatSkipReason, hexToPastelBg, snapMinutesTo15 } from "./time.ts";
 
 describe("SPARK time & visual helpers", () => {
   it("snaps arbitrary minutes cleanly to 15-minute increments", () => {
-    expect(snapMinutesTo15(542)).toBe(540);
-    expect(snapMinutesTo15(548)).toBe(555);
-    expect(snapMinutesTo15(562)).toBe(555);
+    assert.equal(snapMinutesTo15(542), 540);
+    assert.equal(snapMinutesTo15(548), 555);
+    assert.equal(snapMinutesTo15(562), 555);
   });
 
   it("derives readable pastel backgrounds from goal hex colors", () => {
-    expect(hexToPastelBg("#2563EB", 0.11)).toBe("rgba(37, 99, 235, 0.11)");
+    assert.equal(hexToPastelBg("#2563EB", 0.11), "rgba(37, 99, 235, 0.11)");
   });
 
   it("formats skip reasons cleanly", () => {
-    expect(formatSkipReason("LOW_ENERGY")).toBe("Low Energy");
-    expect(formatSkipReason("EXTERNAL_INTERRUPTION")).toBe("External Interruption");
+    assert.equal(formatSkipReason("LOW_ENERGY"), "Low Energy");
+    assert.equal(formatSkipReason("EXTERNAL_INTERRUPTION"), "External Interruption");
   });
 });

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useSearch } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -17,9 +17,9 @@ import type { IntegrationSettings, WebhookSubscription } from "../types/spark";
 
 export function SettingsPage() {
   const { user, refreshUser } = useAuth();
-  const navigate = useNavigate();
+  const [, navigate] = useLocation();
   const qc = useQueryClient();
-  const [searchParams] = useSearchParams();
+  const searchParams = new URLSearchParams(useSearch());
 
   const [fullName, setFullName] = useState(user?.full_name || "");
   const [timezone, setTimezone] = useState(user?.timezone || "UTC");

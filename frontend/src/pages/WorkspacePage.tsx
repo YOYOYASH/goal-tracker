@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
@@ -43,7 +43,7 @@ import type {
 
 export function WorkspacePage() {
   const { user, logout } = useAuth();
-  const navigate = useNavigate();
+  const [, navigate] = useLocation();
   const qc = useQueryClient();
 
   const [anchorDate, setAnchorDate] = useState<Date>(() => getMondayOfWeek(new Date()));
