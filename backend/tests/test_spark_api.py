@@ -550,6 +550,16 @@ def test_production_cors_root_health_and_db_url_normalization(client, monkeypatc
         "https://goal-tracker-xi-eight.vercel.app",
     ]
 
+    monkeypatch.setenv(
+        "CORS_ORIGINS",
+        "[http://localhost:5173,https://goal-tracker-xi-eight.vercel.app]",
+    )
+    unquoted_bracket_settings = Settings()
+    assert unquoted_bracket_settings.cors_origins == [
+        "http://localhost:5173",
+        "https://goal-tracker-xi-eight.vercel.app",
+    ]
+
     s = Settings(
         database_url="postgres://user:pass@host:5432/spark",
         cors_origins="https://goal-tracker-xi-eight.vercel.app/, http://localhost:5173",

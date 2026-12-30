@@ -96,10 +96,25 @@ class Settings(BaseSettings):
     def parse_cors_origins(cls, v: Any) -> List[str]:
         if isinstance(v, str):
             raw = v.strip()
-            if raw.startswith("["):
-                items = json.loads(raw)
+            if not raw:
+                items = []
+            elif raw.startswith("["):
+                try:
+                    parsed = json.loads(raw)
+                    items = [str(part).strip() for part in parsed] if isinstance(parsed, list) else [str(parsed)]
+                except json.JSONDecodeError:
+                    inner = raw.strip("[]")
+                    items = [
+                        part.strip().strip("\"'")
+                        for part in inner.split(",")
+                        if part.strip().strip("\"'")
+                    ]
             else:
-                items = [part.strip() for part in raw.split(",") if part.strip()]
+                items = [
+                    part.strip().strip("\"'")
+                    for part in raw.split(",")
+                    if part.strip().strip("\"'")
+                ]
         elif isinstance(v, list):
             items = [str(part).strip() for part in v if str(part).strip()]
         else:
