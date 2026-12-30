@@ -4,34 +4,65 @@ const ACCESS_KEY = "spark_access_token";
 const REFRESH_KEY = "spark_refresh_token";
 const RENDER_PROD_API = "https://goal-tracker-5qvy.onrender.com/api";
 
-export function getApiBase(): string {
-  const configured = import.meta.env.VITE_API_BASE?.trim();
-  if (configured) {
-    return configured.replace(/\/+$/, "");
+export function isVercelHostname(hostname?: string): boolean {
+  return Boolean(
+    hostname &&
+      (hostname === "goal-tracker-xi-eight.vercel.app" || hostname.endsWith(".vercel.app"))
+  );
+}
+
+export function resolveApiBase(configured?: string, hostname?: string): string {
+  const trimmed = configured?.trim();
+  if (trimmed) {
+    if (isVercelHostname(hostname) && trimmed.startsWith("/")) {
+      return RENDER_PROD_API;
+    }
+    return trimmed.replace(/\/+$/, "");
   }
-  if (
-    typeof window !== "undefined" &&
-    (window.location.hostname === "goal-tracker-xi-eight.vercel.app" ||
-      window.location.hostname.endsWith(".vercel.app"))
-  ) {
+  if (isVercelHostname(hostname)) {
     return RENDER_PROD_API;
   }
   return "/api";
 }
 
-export function getWsBase(): string {
-  const apiBase = getApiBase();
+export function getApiBase(): string {
+  const hostname = typeof window !== "undefined" ? window.location.hostname : undefined;
+  return resolveApiBase(import.meta.env?.VITE_API_BASE, hostname);
+}
+
+export function resolveWsBase(
+  apiBase: string,
+  location?: { hostname?: string; host?: string; protocol?: string }
+): string {
   if (apiBase.startsWith("https://")) {
     return "wss://" + apiBase.slice("https://".length);
   }
   if (apiBase.startsWith("http://")) {
     return "ws://" + apiBase.slice("http://".length);
   }
-  if (typeof window !== "undefined") {
-    const proto = window.location.protocol === "https:" ? "wss" : "ws";
-    return `${proto}://${window.location.host}${apiBase}`;
+  if (location) {
+    if (isVercelHostname(location.hostname)) {
+      return "wss://goal-tracker-5qvy.onrender.com/api";
+    }
+    if (location.host) {
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      return `${proto}://${location.host}${apiBase}`;
+    }
   }
   return "ws://localhost:8000/api";
+}
+
+export function getWsBase(): string {
+  const apiBase = getApiBase();
+  const loc =
+    typeof window !== "undefined"
+      ? {
+          hostname: window.location.hostname,
+          host: window.location.host,
+          protocol: window.location.protocol,
+        }
+      : undefined;
+  return resolveWsBase(apiBase, loc);
 }
 
 const API_BASE = getApiBase();

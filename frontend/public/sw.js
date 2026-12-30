@@ -1,4 +1,4 @@
-const CACHE_NAME = "spark-pwa-v1";
+const CACHE_NAME = "spark-pwa-v2";
 const API_CACHE_NAME = "spark-api-v1";
 const API_CACHE_PREFIXES = [
   "/api/seasons",
