@@ -2,6 +2,33 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --spark-canvas: 255 255 255;
+  --spark-rail: 247 247 245;
+  --spark-subtle: 239 239 236;
+  --spark-ink: 24 24 27;
+  --spark-muted: 99 99 107;
+  --spark-border: 228 228 225;
+  --spark-accent: 15 118 110;
+  --spark-healthy: 21 128 61;
+  --spark-caution: 180 83 9;
+  --spark-friction: 190 18 60;
+}
+
+.dark {
+  color-scheme: dark;
+  --spark-canvas: 17 17 19;
+  --spark-rail: 11 11 13;
+  --spark-subtle: 30 30 34;
+  --spark-ink: 244 244 245;
+  --spark-muted: 161 161 170;
+  --spark-border: 39 39 42;
+  --spark-accent: 45 212 191;
+  --spark-healthy: 52 211 153;
+  --spark-caution: 251 191 36;
+  --spark-friction: 251 113 133;
+}
+
 @layer base {
   html,
   body,
@@ -10,14 +37,28 @@
   }
 
   body {
-    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
     font-variant-numeric: tabular-nums;
-    background-color: #ffffff;
-    color: #0f172a;
+    background-color: rgb(var(--spark-canvas));
+    color: rgb(var(--spark-ink));
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+
+  .dark input,
+  .dark select,
+  .dark textarea {
+    background-color: rgb(var(--spark-subtle));
+    color: rgb(var(--spark-ink));
+    border-color: rgb(var(--spark-border));
+  }
+
+  .dark input::placeholder,
+  .dark textarea::placeholder {
+    color: rgb(var(--spark-muted));
   }
 
   *:focus-visible {
-    outline: 2px solid #1d4ed8;
+    outline: 2px solid rgb(var(--spark-accent));
     outline-offset: 2px;
   }
 }
@@ -25,14 +66,36 @@
 .gcal-busy-stripe {
   background-image: repeating-linear-gradient(
     -45deg,
-    #f1f5f9,
-    #f1f5f9 6px,
-    #e2e8f0 6px,
-    #e2e8f0 12px
+    #f4f4f2,
+    #f4f4f2 5px,
+    #e7e7e4 5px,
+    #e7e7e4 10px
   );
 }
 
-/* Custom thin scrollbars for 3-pane workspace */
+.dark .gcal-busy-stripe {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #18181b,
+    #18181b 5px,
+    #242429 5px,
+    #242429 10px
+  );
+}
+
+.studio-grid-bg {
+  background-image: linear-gradient(to right, rgba(24, 24, 27, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(24, 24, 27, 0.04) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.dark .studio-grid-bg {
+  background-image: linear-gradient(to right, rgba(244, 244, 245, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(244, 244, 245, 0.04) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* Custom thin scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -43,10 +106,14 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #d4d4d8;
   border-radius: 9999px;
 }
 
+.dark ::-webkit-scrollbar-thumb {
+  background: #3f3f46;
+}
+
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #a1a1aa;
 }

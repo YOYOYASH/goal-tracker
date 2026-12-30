@@ -1,0 +1,17 @@
+{
+  "name": "SPARK Goal & Time-Blocking",
+  "short_name": "SPARK",
+  "description": "12-Week Season Goals, Time-Blocking, WOOP Fallbacks, and Weekly Review",
+  "theme_color": "#1D4ED8",
+  "background_color": "#FFFFFF",
+  "display": "standalone",
+  "start_url": "/",
+  "icons": [
+    {
+      "src": "/spark-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

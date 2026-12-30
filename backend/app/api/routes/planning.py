@@ -30,6 +30,7 @@ from app.schemas.planning import (
     TimeBlockUpdate,
 )
 from app.schemas.season import RoadblockPlanOut
+from app.services.conflicts import ensure_slot_is_empty
 from app.services.gcal import delete_block_from_gcal, push_block_to_gcal
 from app.services.recurrence import materialize_series_for_week
 from app.services.telemetry import compute_weekly_telemetry
@@ -352,6 +353,8 @@ def create_time_block(
     if end_snapped <= start_snapped:
         end_snapped = start_snapped + timedelta(minutes=15)
 
+    ensure_slot_is_empty(db, current_user.id, start_snapped, end_snapped)
+
     block = TimeBlock(
         user_id=current_user.id,
         task_id=payload.task_id,
@@ -413,6 +416,13 @@ def update_time_block(
 
     if block.end_time <= block.start_time:
         block.end_time = block.start_time + timedelta(minutes=15)
+
+    if block.state != BlockState.SKIPPED and (
+        "start_time" in updates or "end_time" in updates or prev_state == BlockState.SKIPPED
+    ):
+        ensure_slot_is_empty(
+            db, current_user.id, block.start_time, block.end_time, exclude_block_id=block.id
+        )
 
     # Sync linked task completion if marking block completed
     if block.state == BlockState.COMPLETED and block.task_id:
@@ -547,8 +557,12 @@ def skip_or_trigger_woop_fallback(
             )
         duration = block.end_time - block.start_time
         new_start = _snap_to_15m(payload.reschedule_start_time)
+        new_end = new_start + duration
+        ensure_slot_is_empty(
+            db, current_user.id, new_start, new_end, exclude_block_id=block.id
+        )
         block.start_time = new_start
-        block.end_time = new_start + duration
+        block.end_time = new_end
         block.state = BlockState.PLANNED
         block.skip_notes = payload.skip_notes
         db.commit()

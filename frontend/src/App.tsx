@@ -1,7 +1,8 @@
 import React from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { Redirect, Route, Switch } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { ThemeProvider } from "./context/ThemeContext";
 import { AuthPage } from "./pages/AuthPage";
 import { PublicSharePage } from "./pages/PublicSharePage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -21,51 +22,52 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center text-sm text-spark-muted">
+      <div className="min-h-screen bg-spark-canvas flex items-center justify-center text-sm text-spark-muted">
         Restoring session...
       </div>
     );
   }
   if (!user) return <AuthPage />;
-  return <>{children}</>;
+  return (
+    <div key={user.id} className="contents">
+      {children}
+    </div>
+  );
 }
 
 export function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route path="/share/:token" element={<PublicSharePage />} />
-            <Route
-              path="/"
-              element={
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <Switch>
+            <Route path="/share/:token" component={PublicSharePage} />
+            <Route path="/">
+              {() => (
                 <ProtectedRoute>
                   <WorkspacePage />
                 </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/review"
-              element={
+              )}
+            </Route>
+            <Route path="/review">
+              {() => (
                 <ProtectedRoute>
                   <SundayReviewPage />
                 </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/settings"
-              element={
+              )}
+            </Route>
+            <Route path="/settings">
+              {() => (
                 <ProtectedRoute>
                   <SettingsPage />
                 </ProtectedRoute>
-              }
-            />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </BrowserRouter>
-      </AuthProvider>
-    </QueryClientProvider>
+              )}
+            </Route>
+            <Route>{() => <Redirect to="/" />}</Route>
+          </Switch>
+        </AuthProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 }
 

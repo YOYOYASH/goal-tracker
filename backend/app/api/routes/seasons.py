@@ -391,6 +391,11 @@ def list_support_areas(
     if not areas:
         areas = ensure_default_support_areas(db, current_user)
         db.commit()
+    else:
+        before = [a.description for a in areas]
+        areas = ensure_default_support_areas(db, current_user)
+        if [a.description for a in areas] != before:
+            db.commit()
     return areas
 
 
@@ -403,6 +408,7 @@ def create_support_area(
     area = SupportArea(
         user_id=current_user.id,
         name=payload.name.strip(),
+        description=payload.description.strip(),
         color_hex=payload.color_hex,
         icon_slug=payload.icon_slug,
         is_default=False,

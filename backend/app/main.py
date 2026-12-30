@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import inspect, text
 
 from app.api.routes import auth, coach, integrations, planning, reviews, seasons
 from app.core.config import get_settings
@@ -60,9 +61,24 @@ async def _background_scheduler_loop(stop_event: asyncio.Event) -> None:
             continue
 
 
+def _ensure_schema_upgrades() -> None:
+    """Safely add additive columns on existing local databases if Alembic hasn't been run."""
+    insp = inspect(engine)
+    if "support_areas" in insp.get_table_names():
+        cols = {c["name"] for c in insp.get_columns("support_areas")}
+        if "description" not in cols:
+            with engine.begin() as conn:
+                conn.execute(
+                    text(
+                        "ALTER TABLE support_areas ADD COLUMN description VARCHAR(255) NOT NULL DEFAULT ''"
+                    )
+                )
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    _ensure_schema_upgrades()
     stop_event = asyncio.Event()
     scheduler_task = asyncio.create_task(_background_scheduler_loop(stop_event))
     try:
@@ -83,10 +99,15 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
+        allow_origin_regex=r"^https://goal-tracker(?:-[a-z0-9-]+)?\.vercel\.app$",
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.get("/", tags=["health"])
+    def root_health():
+        return {"status": "ok", "service": settings.app_name}
 
     @app.get(f"{settings.api_prefix}/health", tags=["health"])
     def health():

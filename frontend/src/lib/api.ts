@@ -2,7 +2,39 @@ import type { TokenResponse } from "../types/spark";
 
 const ACCESS_KEY = "spark_access_token";
 const REFRESH_KEY = "spark_refresh_token";
-const API_BASE = import.meta.env.VITE_API_BASE || "/api";
+const RENDER_PROD_API = "https://goal-tracker-5qvy.onrender.com/api";
+
+export function getApiBase(): string {
+  const configured = import.meta.env.VITE_API_BASE?.trim();
+  if (configured) {
+    return configured.replace(/\/+$/, "");
+  }
+  if (
+    typeof window !== "undefined" &&
+    (window.location.hostname === "goal-tracker-xi-eight.vercel.app" ||
+      window.location.hostname.endsWith(".vercel.app"))
+  ) {
+    return RENDER_PROD_API;
+  }
+  return "/api";
+}
+
+export function getWsBase(): string {
+  const apiBase = getApiBase();
+  if (apiBase.startsWith("https://")) {
+    return "wss://" + apiBase.slice("https://".length);
+  }
+  if (apiBase.startsWith("http://")) {
+    return "ws://" + apiBase.slice("http://".length);
+  }
+  if (typeof window !== "undefined") {
+    const proto = window.location.protocol === "https:" ? "wss" : "ws";
+    return `${proto}://${window.location.host}${apiBase}`;
+  }
+  return "ws://localhost:8000/api";
+}
+
+const API_BASE = getApiBase();
 
 export class ApiError extends Error {
   status: number;

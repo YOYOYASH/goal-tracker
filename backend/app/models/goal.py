@@ -71,6 +71,7 @@ class SupportArea(Base):
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
     name: Mapped[str] = mapped_column(String(80), nullable=False)
+    description: Mapped[str] = mapped_column(String(255), default="", nullable=False)
     color_hex: Mapped[str] = mapped_column(String(7), default="#64748B", nullable=False)
     icon_slug: Mapped[str] = mapped_column(String(50), default="inbox", nullable=False)
     is_default: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

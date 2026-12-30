@@ -394,3 +394,179 @@ def test_ics_feed_parser_and_aes_settings(client):
     parsed = parse_ics_events(ics_sample)
     assert len(parsed) == 1
     assert parsed[0]["title"] == "Team Standup"
+
+
+def test_cannot_overwrite_external_event_or_occupied_block(client, db_session):
+    from app.models.integrations import ExternalCalendarEvent
+    from app.models.user import User
+
+    headers = _register_and_headers(client, email="busy@example.com")
+    me = client.get("/api/auth/me", headers=headers).json()
+
+    # Seed a synced Google Calendar external event from another device
+    user = db_session.query(User).filter(User.email == me["email"]).first()
+    ext = ExternalCalendarEvent(
+        user_id=user.id,
+        source="gcal",
+        calendar_id="primary",
+        external_id="gcal-evt-99",
+        title="External Client Sync",
+        start_time=datetime(2026, 12, 21, 10, 0, tzinfo=timezone.utc),
+        end_time=datetime(2026, 12, 21, 11, 0, tzinfo=timezone.utc),
+        is_all_day=False,
+    )
+    db_session.add(ext)
+    db_session.commit()
+
+    # Creating a SPARK block overlapping the synced event must return 409 SLOT_CONFLICT
+    conflict_create = client.post(
+        "/api/time-blocks",
+        headers=headers,
+        json={
+            "title": "Overwrite attempt",
+            "start_time": "2026-12-21T10:30:00Z",
+            "end_time": "2026-12-21T11:30:00Z",
+            "energy_level": "HIGH",
+        },
+    )
+    assert conflict_create.status_code == 409
+    assert conflict_create.json()["detail"]["code"] == "SLOT_CONFLICT"
+
+    # Creating in an empty slot succeeds
+    ok_block = client.post(
+        "/api/time-blocks",
+        headers=headers,
+        json={
+            "title": "Empty Slot Work",
+            "start_time": "2026-12-21T11:00:00Z",
+            "end_time": "2026-12-21T12:00:00Z",
+            "energy_level": "HIGH",
+        },
+    )
+    assert ok_block.status_code == 201
+    block_id = ok_block.json()["id"]
+
+    # Moving or rescheduling that block onto the external event also returns 409
+    conflict_move = client.patch(
+        f"/api/time-blocks/{block_id}",
+        headers=headers,
+        json={
+            "start_time": "2026-12-21T10:00:00Z",
+            "end_time": "2026-12-21T11:00:00Z",
+        },
+    )
+    assert conflict_move.status_code == 409
+
+    conflict_resched = client.post(
+        f"/api/time-blocks/{block_id}/skip",
+        headers=headers,
+        json={
+            "action": "RESCHEDULE",
+            "skip_reason": "OVERRUN",
+            "reschedule_start_time": "2026-12-21T10:15:00Z",
+        },
+    )
+    assert conflict_resched.status_code == 409
+
+
+def test_gcal_remote_deletion_removes_local_synced_block(client, db_session, monkeypatch):
+    from app.core.security import encrypt_secret
+    from app.models.integrations import UserIntegrationSettings
+    from app.models.planning import TimeBlock
+    from app.models.user import User
+    from app.services import gcal
+
+    headers = _register_and_headers(client, email="syncdel@example.com")
+    me = client.get("/api/auth/me", headers=headers).json()
+    user = db_session.query(User).filter(User.email == me["email"]).first()
+
+    start_dt = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0) + timedelta(hours=2)
+    end_dt = start_dt + timedelta(hours=1)
+
+    b_resp = client.post(
+        "/api/time-blocks",
+        headers=headers,
+        json={
+            "title": "Synced Block Deleted Remotely",
+            "start_time": start_dt.isoformat(),
+            "end_time": end_dt.isoformat(),
+            "energy_level": "HIGH",
+        },
+    )
+    assert b_resp.status_code == 201
+    block_id = b_resp.json()["id"]
+
+    # Mark block as previously synced to Google Calendar and connect GCal settings
+    block = db_session.query(TimeBlock).filter(TimeBlock.id == __import__("uuid").UUID(block_id)).first()
+    block.gcal_event_id = "remote-gcal-evt-1"
+    block.gcal_calendar_id = "spark-cal-id"
+
+    settings_row = (
+        db_session.query(UserIntegrationSettings)
+        .filter(UserIntegrationSettings.user_id == user.id)
+        .first()
+    )
+    settings_row.gcal_connected = True
+    settings_row.gcal_access_token_encrypted = encrypt_secret("fake-access-token")
+    settings_row.gcal_token_expires_at = datetime.now(timezone.utc) + timedelta(hours=1)
+    settings_row.gcal_spark_calendar_id = "spark-cal-id"
+    db_session.commit()
+
+    # Simulate Google Calendar returning this event as cancelled (deleted on another device)
+    async def fake_list(_client, cal_id, _headers, _wmin, _wmax, show_deleted=False):
+        if cal_id == "spark-cal-id":
+            return True, [{"id": "remote-gcal-evt-1", "status": "cancelled"}]
+        return True, []
+
+    monkeypatch.setattr(gcal, "_list_gcal_events_paginated", fake_list)
+
+    sync_resp = client.post("/api/integrations/gcal/sync", headers=headers)
+    assert sync_resp.status_code == 200
+    assert sync_resp.json()["pulled_block_deletions"] == 1
+
+    # Local TimeBlock should now be removed
+    remaining = client.get("/api/time-blocks", headers=headers).json()
+    assert all(b["id"] != block_id for b in remaining)
+
+
+def test_production_cors_root_health_and_db_url_normalization(client):
+    from app.core.config import Settings
+    from app.db.session import build_postgres_connect_args
+
+    s = Settings(
+        database_url="postgres://user:pass@host:5432/spark",
+        cors_origins="https://goal-tracker-xi-eight.vercel.app/, http://localhost:5173",
+    )
+    assert s.database_url == "postgresql+psycopg://user:pass@host:5432/spark"
+    assert "https://goal-tracker-xi-eight.vercel.app" in s.cors_origins
+
+    # Supabase PgBouncer Transaction Pooler (:6543) requires prepare_threshold=None and SSL
+    sb_args = build_postgres_connect_args(
+        "postgresql+psycopg://postgres.abc:pw@aws-0-ap-south-1.pooler.supabase.com:6543/postgres"
+    )
+    assert sb_args["prepare_threshold"] is None
+    assert sb_args["sslmode"] == "require"
+
+    local_args = build_postgres_connect_args(
+        "postgresql+psycopg://spark:spark@localhost:5432/spark"
+    )
+    assert local_args["prepare_threshold"] is None
+    assert "sslmode" not in local_args
+
+    root = client.get("/")
+    assert root.status_code == 200
+
+    preflight = client.options(
+        "/api/auth/login",
+        headers={
+            "Origin": "https://goal-tracker-xi-eight.vercel.app",
+            "Access-Control-Request-Method": "POST",
+        },
+    )
+    assert preflight.status_code == 200
+    assert (
+        preflight.headers.get("access-control-allow-origin")
+        == "https://goal-tracker-xi-eight.vercel.app"
+    )
+
+

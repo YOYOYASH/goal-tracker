@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Generator
+from typing import Any, Dict, Generator
+from urllib.parse import urlparse
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
@@ -16,20 +17,47 @@ def _prepare_sqlite_dir(database_url: str) -> None:
             Path(raw_path).parent.mkdir(parents=True, exist_ok=True)
 
 
+def build_postgres_connect_args(database_url: str) -> Dict[str, Any]:
+    """Build psycopg3 connect_args compatible with Supabase PgBouncer (port 6543) & SSL."""
+    args: Dict[str, Any] = {
+        # Disable server-side prepared statements so Supabase Transaction Pooler (PgBouncer) works
+        "prepare_threshold": None,
+    }
+    parsed = urlparse(database_url)
+    host = (parsed.hostname or "").lower()
+    is_local = host in ("localhost", "127.0.0.1", "::1", "postgres", "db", "")
+    if not is_local and "sslmode=" not in (parsed.query or "").lower():
+        args["sslmode"] = "require"
+    return args
+
+
 def build_engine(database_url: str | None = None):
     settings = get_settings()
     url = database_url or settings.database_url
     _prepare_sqlite_dir(url)
 
-    connect_args = {}
+    connect_args: Dict[str, Any] = {}
+    engine_kwargs: Dict[str, Any] = {
+        "pool_pre_ping": True,
+        "future": True,
+    }
+
     if url.startswith("sqlite"):
         connect_args["check_same_thread"] = False
+    else:
+        connect_args.update(build_postgres_connect_args(url))
+        engine_kwargs.update(
+            {
+                "pool_size": 5,
+                "max_overflow": 10,
+                "pool_recycle": 300,
+            }
+        )
 
     eng = create_engine(
         url,
         connect_args=connect_args,
-        pool_pre_ping=True,
-        future=True,
+        **engine_kwargs,
     )
 
     if url.startswith("sqlite"):
