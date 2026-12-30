@@ -529,9 +529,26 @@ def test_gcal_remote_deletion_removes_local_synced_block(client, db_session, mon
     assert all(b["id"] != block_id for b in remaining)
 
 
-def test_production_cors_root_health_and_db_url_normalization(client):
+def test_production_cors_root_health_and_db_url_normalization(client, monkeypatch):
     from app.core.config import Settings
     from app.db.session import build_postgres_connect_args
+
+    monkeypatch.setenv(
+        "CORS_ORIGINS",
+        "https://goal-tracker-xi-eight.vercel.app/, http://localhost:5173",
+    )
+    env_settings = Settings()
+    assert env_settings.cors_origins == [
+        "https://goal-tracker-xi-eight.vercel.app",
+        "http://localhost:5173",
+    ]
+
+    monkeypatch.setenv("CORS_ORIGINS", '["https://custom.example.com"]')
+    json_env_settings = Settings()
+    assert json_env_settings.cors_origins == [
+        "https://custom.example.com",
+        "https://goal-tracker-xi-eight.vercel.app",
+    ]
 
     s = Settings(
         database_url="postgres://user:pass@host:5432/spark",
