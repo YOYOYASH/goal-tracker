@@ -1,7 +1,23 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { apiFetch, clearAuthTokens, getAccessToken, setAuthTokens } from "../lib/api";
 import { flushOfflineQueue } from "../lib/offlineQueue";
-import type { TokenResponse, User } from "../types/spark";
+import { getMondayOfWeek } from "../lib/time";
+import type { Season, TokenResponse, User } from "../types/spark";
+
+const TOUR_PENDING_PREFIX = "spark_tour_pending_";
+
+export function markTourPendingForUser(userId: string): void {
+  localStorage.setItem(`${TOUR_PENDING_PREFIX}${userId}`, "1");
+}
+
+export function isTourPendingForUser(userId: string): boolean {
+  return localStorage.getItem(`${TOUR_PENDING_PREFIX}${userId}`) === "1";
+}
+
+export function clearTourPendingForUser(userId: string): void {
+  localStorage.removeItem(`${TOUR_PENDING_PREFIX}${userId}`);
+}
 
 interface AuthContextValue {
   user: User | null;
@@ -16,6 +32,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const qc = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -61,6 +78,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       skipAuth: true,
       body: JSON.stringify({ email, password }),
     });
+    qc.clear();
     setAuthTokens(res.access_token, res.refresh_token);
     setUser(res.user);
   };
@@ -76,7 +94,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         timezone: detectTimezone(),
       }),
     });
+    qc.clear();
     setAuthTokens(res.access_token, res.refresh_token);
+
+    // Seed starter 12-week Season so first-time users immediately see the 3-pane workspace during tour
+    const mon = getMondayOfWeek(new Date());
+    const startStr = `${mon.getFullYear()}-${String(mon.getMonth() + 1).padStart(
+      2,
+      "0"
+    )}-${String(mon.getDate()).padStart(2, "0")}`;
+    try {
+      await apiFetch<Season>("/seasons", {
+        method: "POST",
+        body: JSON.stringify({
+          title: "Season 1 — 12-Week Sprint",
+          start_date: startStr,
+          is_active: true,
+        }),
+      });
+    } catch {
+      // ignore if user creates season manually
+    }
+
+    markTourPendingForUser(res.user.id);
     setUser(res.user);
   };
 
@@ -86,12 +126,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       skipAuth: true,
       body: JSON.stringify({ timezone: detectTimezone() }),
     });
+    qc.clear();
     setAuthTokens(res.access_token, res.refresh_token);
     setUser(res.user);
   };
 
   const logout = () => {
     clearAuthTokens();
+    qc.clear();
     setUser(null);
   };
 

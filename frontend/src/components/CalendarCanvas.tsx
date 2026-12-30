@@ -5,10 +5,12 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Lock,
   Plus,
   Repeat,
   Zap,
 } from "lucide-react";
+import { useTheme } from "../context/ThemeContext";
 import type {
   ExternalCalendarEvent,
   Goal,
@@ -18,6 +20,7 @@ import type {
 } from "../types/spark";
 import {
   addDays,
+  findSlotConflict,
   formatDayShort,
   formatTimeShort,
   hexToPastelBg,
@@ -27,8 +30,8 @@ import {
 
 export type CalendarViewDays = 1 | 3 | 7;
 
-const START_HOUR = 6;
-const END_HOUR = 23;
+const START_HOUR = 0;
+const END_HOUR = 24;
 const TOTAL_HOURS = END_HOUR - START_HOUR;
 const HOUR_HEIGHT = 60; // 1px = 1 minute => 15m snap = 15px!
 
@@ -48,6 +51,7 @@ interface CalendarCanvasProps {
   onStrugglingBlock: (block: TimeBlock) => void;
   onOpenNewBlockModal: () => void;
   onOpenSeriesModal: () => void;
+  onConflictBlocked?: (message: string) => void;
 }
 
 type DragInteraction =
@@ -90,10 +94,20 @@ export function CalendarCanvas({
   onStrugglingBlock,
   onOpenNewBlockModal,
   onOpenSeriesModal,
+  onConflictBlocked,
 }: CalendarCanvasProps) {
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
   const gridRef = useRef<HTMLDivElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [drag, setDrag] = useState<DragInteraction | null>(null);
   const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 7 * HOUR_HEIGHT - 16;
+    }
+  }, []);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 60_000);
@@ -153,7 +167,12 @@ export function CalendarCanvas({
         sDate.setHours(Math.floor(sM / 60), sM % 60, 0, 0);
         const eDate = new Date(d);
         eDate.setHours(Math.floor(eM / 60), eM % 60, 0, 0);
-        onCreateBlockFromSlot(sDate, eDate);
+        const conflict = findSlotConflict(sDate, eDate, blocks, externalEvents);
+        if (conflict) {
+          onConflictBlocked?.(conflict);
+        } else {
+          onCreateBlockFromSlot(sDate, eDate);
+        }
       } else if (drag.kind === "move") {
         const d = days[drag.currentDayIdx];
         const sDate = new Date(d);
@@ -163,7 +182,12 @@ export function CalendarCanvas({
           sDate.getTime() !== new Date(drag.block.start_time).getTime() ||
           eDate.getTime() !== new Date(drag.block.end_time).getTime()
         ) {
-          onMoveOrResizeBlock(drag.block, sDate, eDate);
+          const conflict = findSlotConflict(sDate, eDate, blocks, externalEvents, drag.block.id);
+          if (conflict) {
+            onConflictBlocked?.(conflict);
+          } else {
+            onMoveOrResizeBlock(drag.block, sDate, eDate);
+          }
         }
       } else if (drag.kind === "resize") {
         const d = days[drag.dayIdx];
@@ -172,7 +196,12 @@ export function CalendarCanvas({
         const eDate = new Date(d);
         eDate.setHours(Math.floor(drag.currentEndMins / 60), drag.currentEndMins % 60, 0, 0);
         if (eDate.getTime() !== new Date(drag.block.end_time).getTime()) {
-          onMoveOrResizeBlock(drag.block, sDate, eDate);
+          const conflict = findSlotConflict(sDate, eDate, blocks, externalEvents, drag.block.id);
+          if (conflict) {
+            onConflictBlocked?.(conflict);
+          } else {
+            onMoveOrResizeBlock(drag.block, sDate, eDate);
+          }
         }
       }
       setDrag(null);
@@ -184,7 +213,37 @@ export function CalendarCanvas({
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
     };
-  }, [drag, days]);
+  }, [drag, days, blocks, externalEvents]);
+
+  const dragConflict = useMemo(() => {
+    if (!drag) return null;
+    if (drag.kind === "create") {
+      const sM = Math.min(drag.originMins, drag.currentMins);
+      const eM = Math.max(sM + 30, Math.max(drag.originMins, drag.currentMins));
+      const d = days[drag.dayIdx];
+      const sDate = new Date(d);
+      sDate.setHours(Math.floor(sM / 60), sM % 60, 0, 0);
+      const eDate = new Date(d);
+      eDate.setHours(Math.floor(eM / 60), eM % 60, 0, 0);
+      return findSlotConflict(sDate, eDate, blocks, externalEvents);
+    }
+    if (drag.kind === "move") {
+      const d = days[drag.currentDayIdx];
+      const sDate = new Date(d);
+      sDate.setHours(Math.floor(drag.currentStartMins / 60), drag.currentStartMins % 60, 0, 0);
+      const eDate = new Date(sDate.getTime() + drag.durationMins * 60_000);
+      return findSlotConflict(sDate, eDate, blocks, externalEvents, drag.block.id);
+    }
+    if (drag.kind === "resize") {
+      const d = days[drag.dayIdx];
+      const sDate = new Date(d);
+      sDate.setHours(Math.floor(drag.startMins / 60), drag.startMins % 60, 0, 0);
+      const eDate = new Date(d);
+      eDate.setHours(Math.floor(drag.currentEndMins / 60), drag.currentEndMins % 60, 0, 0);
+      return findSlotConflict(sDate, eDate, blocks, externalEvents, drag.block.id);
+    }
+    return null;
+  }, [drag, days, blocks, externalEvents]);
 
   const handleTaskDrop = (e: React.DragEvent, dayDate: Date) => {
     e.preventDefault();
@@ -196,6 +255,11 @@ export function CalendarCanvas({
       const sDate = new Date(dayDate);
       sDate.setHours(Math.floor(startMins / 60), startMins % 60, 0, 0);
       const eDate = new Date(sDate.getTime() + Math.max(15, task.estimated_minutes) * 60_000);
+      const conflict = findSlotConflict(sDate, eDate, blocks, externalEvents);
+      if (conflict) {
+        onConflictBlocked?.(conflict);
+        return;
+      }
       onCreateBlockFromSlot(sDate, eDate, task);
     } catch {
       // ignore invalid drop
@@ -207,23 +271,27 @@ export function CalendarCanvas({
   const horizonTop = currentMinsToday - START_HOUR * 60;
 
   return (
-    <main aria-label="Time-Blocking Calendar" className="flex-1 flex flex-col bg-white min-w-0 h-full">
+    <main
+      data-tour="calendar-section"
+      aria-label="Time-Blocking Calendar"
+      className="flex-1 flex flex-col bg-spark-canvas min-w-0 h-full"
+    >
       {/* Calendar Toolbar */}
-      <div className="px-4 py-2.5 border-b border-spark-border flex flex-wrap items-center justify-between gap-2 bg-white">
+      <div className="px-4 py-2.5 border-b border-spark-border flex flex-wrap items-center justify-between gap-2 bg-spark-canvas">
         <div className="flex items-center gap-2">
           <div className="inline-flex rounded-lg border border-spark-border overflow-hidden">
             <button
               type="button"
               onClick={() => onChangeAnchorDate(addDays(anchorDate, -viewDays))}
               aria-label="Previous period"
-              className="p-1.5 hover:bg-slate-50 text-spark-ink border-r border-spark-border"
+              className="p-1.5 hover:bg-spark-subtle text-spark-ink border-r border-spark-border"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
             <button
               type="button"
               onClick={() => onChangeAnchorDate(new Date())}
-              className="px-3 py-1.5 text-xs font-semibold text-spark-ink hover:bg-slate-50"
+              className="px-3 py-1.5 text-xs font-semibold text-spark-ink hover:bg-spark-subtle"
             >
               Today
             </button>
@@ -231,7 +299,7 @@ export function CalendarCanvas({
               type="button"
               onClick={() => onChangeAnchorDate(addDays(anchorDate, viewDays))}
               aria-label="Next period"
-              className="p-1.5 hover:bg-slate-50 text-spark-ink border-l border-spark-border"
+              className="p-1.5 hover:bg-spark-subtle text-spark-ink border-l border-spark-border"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -251,7 +319,7 @@ export function CalendarCanvas({
                 onClick={() => onChangeViewDays(d)}
                 className={`px-2.5 py-1 rounded-md text-xs font-semibold transition ${
                   viewDays === d
-                    ? "bg-white text-spark-ink shadow-sm"
+                    ? "bg-spark-canvas text-spark-ink shadow-sm"
                     : "text-spark-muted hover:text-spark-ink"
                 }`}
               >
@@ -263,7 +331,7 @@ export function CalendarCanvas({
           <button
             type="button"
             onClick={onOpenSeriesModal}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-spark-border hover:bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-spark-ink"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-spark-border hover:bg-spark-subtle px-2.5 py-1.5 text-xs font-semibold text-spark-ink"
           >
             <Repeat className="h-3.5 w-3.5 text-spark-muted" />
             <span className="hidden sm:inline">Recurring</span>
@@ -272,16 +340,16 @@ export function CalendarCanvas({
           <button
             type="button"
             onClick={onOpenNewBlockModal}
-            className="inline-flex items-center gap-1 rounded-lg bg-spark-accent hover:bg-blue-800 px-3 py-1.5 text-xs font-semibold text-white"
+            className="inline-flex items-center gap-1 rounded-md bg-spark-ink hover:opacity-90 px-3 py-1.5 text-xs font-medium text-spark-canvas"
           >
             <Plus className="h-3.5 w-3.5" />
-            Time Block
+            Time block
           </button>
         </div>
       </div>
 
       {/* Day Header Row */}
-      <div className="flex border-b border-spark-border bg-white shrink-0">
+      <div className="flex border-b border-spark-border bg-spark-canvas shrink-0">
         <div className="w-14 shrink-0 border-r border-spark-border" />
         <div
           className="flex-1 grid"
@@ -296,8 +364,8 @@ export function CalendarCanvas({
               >
                 <div className="text-[11px] font-medium text-spark-muted">{formatDayShort(d)}</div>
                 <div
-                  className={`mt-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
-                    isToday ? "bg-spark-accent text-white" : "text-spark-ink"
+                  className={`mt-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
+                    isToday ? "bg-spark-ink text-spark-canvas" : "text-spark-ink"
                   }`}
                 >
                   {d.getDate()}
@@ -309,22 +377,27 @@ export function CalendarCanvas({
       </div>
 
       {/* Scrollable 15-min Snapping Grid */}
-      <div className="flex-1 overflow-y-auto relative">
+      <div ref={scrollContainerRef} className="flex-1 overflow-y-auto relative">
         <div className="flex" style={{ height: TOTAL_HOURS * HOUR_HEIGHT }}>
           {/* Time axis */}
-          <div className="w-14 shrink-0 border-r border-spark-border relative bg-white select-none">
+          <div className="w-14 shrink-0 border-r border-spark-border relative bg-spark-canvas select-none">
             {Array.from({ length: TOTAL_HOURS }, (_, idx) => {
               const hr = START_HOUR + idx;
               return (
                 <div
                   key={hr}
-                  style={{ top: idx * HOUR_HEIGHT }}
-                  className="absolute right-2 -translate-y-2 text-[11px] font-medium text-spark-muted"
+                  style={{ top: idx === 0 ? 2 : idx * HOUR_HEIGHT }}
+                  className={`absolute right-2 text-[11px] font-medium text-spark-muted ${
+                    idx === 0 ? "" : "-translate-y-2"
+                  }`}
                 >
                   {String(hr).padStart(2, "0")}:00
                 </div>
               );
             })}
+            <div className="absolute right-2 bottom-0.5 text-[11px] font-medium text-spark-muted">
+              24:00
+            </div>
           </div>
 
           {/* Columns */}
@@ -360,9 +433,9 @@ export function CalendarCanvas({
                     <div
                       key={idx}
                       style={{ top: idx * HOUR_HEIGHT, height: HOUR_HEIGHT }}
-                      className="absolute inset-x-0 border-t border-slate-100 pointer-events-none"
+                      className="absolute inset-x-0 border-t border-spark-border/60 pointer-events-none"
                     >
-                      <div className="mt-[30px] border-t border-dashed border-slate-100" />
+                      <div className="mt-[30px] border-t border-dashed border-spark-border/40" />
                     </div>
                   ))}
 
@@ -371,7 +444,10 @@ export function CalendarCanvas({
                     const s = new Date(ev.start_time);
                     const en = new Date(ev.end_time);
                     const startM = Math.max(START_HOUR * 60, s.getHours() * 60 + s.getMinutes());
-                    const endM = Math.min(END_HOUR * 60, en.getHours() * 60 + en.getMinutes());
+                    const rawEndM = isSameLocalDay(s, en)
+                      ? en.getHours() * 60 + en.getMinutes()
+                      : 24 * 60;
+                    const endM = Math.min(END_HOUR * 60, rawEndM);
                     if (endM <= startM) return null;
                     return (
                       <div
@@ -380,12 +456,21 @@ export function CalendarCanvas({
                           top: startM - START_HOUR * 60,
                           height: Math.max(18, endM - startM),
                         }}
-                        title={`External (${ev.source.toUpperCase()}): ${ev.title}`}
-                        className="absolute left-1 right-1 rounded-md border border-slate-300 gcal-busy-stripe px-2 py-0.5 text-[11px] text-slate-600 pointer-events-none z-10 overflow-hidden"
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          onConflictBlocked?.(
+                            `"${ev.title}" is a read-only synced event. Select an empty slot.`
+                          );
+                        }}
+                        title={`Read-only synced event (${ev.source.toUpperCase()}): ${ev.title}`}
+                        className="absolute left-1 right-1 rounded-md border border-spark-border gcal-busy-stripe px-2 py-0.5 text-[11px] text-spark-muted cursor-not-allowed z-10 overflow-hidden select-none"
                       >
-                        <div className="flex items-center gap-1 font-medium truncate">
-                          <CalendarIcon className="h-3 w-3 shrink-0 text-slate-500" />
-                          <span className="truncate">{ev.title}</span>
+                        <div className="flex items-center justify-between gap-1 font-medium truncate">
+                          <span className="inline-flex items-center gap-1 truncate">
+                            <CalendarIcon className="h-3 w-3 shrink-0 text-spark-muted" />
+                            <span className="truncate">{ev.title}</span>
+                          </span>
+                          <Lock className="h-2.5 w-2.5 shrink-0 opacity-70" />
                         </div>
                       </div>
                     );
@@ -401,9 +486,13 @@ export function CalendarCanvas({
                           Math.abs(drag.currentMins - drag.originMins)
                         ),
                       }}
-                      className="absolute left-1 right-1 rounded-lg border-2 border-dashed border-spark-accent bg-blue-50/70 z-30 px-2 py-1 text-xs font-semibold text-spark-accent pointer-events-none"
+                      className={`absolute left-1 right-1 rounded-md border border-dashed z-30 px-2 py-1 text-xs font-medium pointer-events-none ${
+                        dragConflict
+                          ? "border-spark-friction bg-rose-500/15 text-spark-friction"
+                          : "border-spark-accent bg-spark-accent/10 text-spark-accent"
+                      }`}
                     >
-                      New Time Block
+                      {dragConflict ? "Occupied — choose empty slot" : "New time block"}
                     </div>
                   )}
 
@@ -414,9 +503,13 @@ export function CalendarCanvas({
                         top: drag.currentStartMins - START_HOUR * 60,
                         height: Math.max(15, drag.durationMins),
                       }}
-                      className="absolute left-1 right-1 rounded-lg border-2 border-spark-accent bg-blue-50/80 z-30 px-2 py-1 text-xs font-semibold text-spark-accent pointer-events-none"
+                      className={`absolute left-1 right-1 rounded-md border z-30 px-2 py-1 text-xs font-medium pointer-events-none ${
+                        dragConflict
+                          ? "border-spark-friction bg-rose-500/15 text-spark-friction"
+                          : "border-spark-accent bg-spark-accent/15 text-spark-accent"
+                      }`}
                     >
-                      {drag.block.title}
+                      {dragConflict ? `Blocked: ${drag.block.title}` : drag.block.title}
                     </div>
                   )}
 
@@ -425,10 +518,13 @@ export function CalendarCanvas({
                     const s = new Date(block.start_time);
                     const en = new Date(block.end_time);
                     const startM = s.getHours() * 60 + s.getMinutes();
+                    const rawEndM = isSameLocalDay(s, en)
+                      ? en.getHours() * 60 + en.getMinutes()
+                      : 24 * 60;
                     const endM =
                       drag?.kind === "resize" && drag.block.id === block.id
                         ? drag.currentEndMins
-                        : en.getHours() * 60 + en.getMinutes();
+                        : rawEndM;
                     const top = Math.max(0, startM - START_HOUR * 60);
                     const height = Math.max(22, endM - startM);
 
@@ -441,10 +537,10 @@ export function CalendarCanvas({
 
                     const energyBadge =
                       block.energy_level === "HIGH"
-                        ? "bg-blue-100 text-blue-800"
+                        ? "bg-zinc-900/10 text-spark-ink dark:bg-zinc-100/15 dark:text-zinc-100"
                         : block.energy_level === "MEDIUM"
-                        ? "bg-amber-100 text-amber-800"
-                        : "bg-slate-200 text-slate-700";
+                        ? "bg-amber-500/15 text-spark-caution"
+                        : "bg-zinc-500/15 text-spark-muted";
 
                     return (
                       <div
@@ -493,14 +589,25 @@ export function CalendarCanvas({
                           height,
                           backgroundColor:
                             block.state === "SKIPPED"
-                              ? "#FFF1F2"
-                              : hexToPastelBg(accentColor, block.state === "COMPLETED" ? 0.16 : 0.11),
+                              ? isDark
+                                ? "rgba(190, 18, 60, 0.22)"
+                                : "#FFF1F2"
+                              : hexToPastelBg(
+                                  accentColor,
+                                  block.state === "COMPLETED"
+                                    ? isDark
+                                      ? 0.26
+                                      : 0.16
+                                    : isDark
+                                    ? 0.19
+                                    : 0.11
+                                ),
                           borderLeft: `3.5px solid ${
                             block.state === "SKIPPED" ? "#BE123C" : accentColor
                           }`,
                           opacity: isDraggingThis ? 0.35 : 1,
                         }}
-                        className="group absolute left-1 right-1 rounded-lg border border-slate-200/80 px-2 py-1 text-left z-20 overflow-hidden cursor-grab active:cursor-grabbing transition-shadow hover:shadow-sm"
+                        className="group absolute left-1 right-1 rounded-md border border-spark-border/70 px-2 py-1 text-left z-20 overflow-hidden cursor-grab active:cursor-grabbing transition-shadow hover:shadow-sm"
                       >
                         <div className="flex items-start justify-between gap-1">
                           <div className="min-w-0 flex-1">
@@ -552,7 +659,7 @@ export function CalendarCanvas({
                                 type="button"
                                 onClick={() => onCompleteBlock(block)}
                                 title="Mark completed (C)"
-                                className="h-5 w-5 rounded bg-white border border-emerald-300 text-spark-healthy hover:bg-emerald-50 flex items-center justify-center"
+                                className="h-5 w-5 rounded bg-spark-canvas border border-emerald-400 text-spark-healthy hover:bg-emerald-50 dark:hover:bg-emerald-950/60 flex items-center justify-center"
                               >
                                 <Check className="h-3 w-3" />
                               </button>
@@ -560,7 +667,7 @@ export function CalendarCanvas({
                                 type="button"
                                 onClick={() => onStrugglingBlock(block)}
                                 title="Struggling / Skip & WOOP Fallback (S)"
-                                className="h-5 px-1.5 rounded bg-white border border-amber-300 text-spark-caution hover:bg-amber-50 text-[10px] font-bold"
+                                className="h-5 px-1.5 rounded bg-spark-canvas border border-amber-400 text-spark-caution hover:bg-amber-50 dark:hover:bg-amber-950/60 text-[10px] font-bold"
                               >
                                 WOOP
                               </button>
@@ -588,14 +695,14 @@ export function CalendarCanvas({
                     );
                   })}
 
-                  {/* Live Horizon Marker */}
+                  {/* Live Horizon Marker (Swiss watch-hand signal red) */}
                   {isToday && showHorizon && (
                     <div
                       style={{ top: horizonTop }}
                       className="absolute left-0 right-0 z-30 pointer-events-none flex items-center"
                     >
-                      <span className="h-2.5 w-2.5 -ml-1.5 rounded-full bg-spark-accent" />
-                      <div className="flex-1 h-[2px] bg-spark-accent" />
+                      <span className="h-2 w-2 -ml-1 rounded-full bg-red-600" />
+                      <div className="flex-1 h-[1.5px] bg-red-600" />
                     </div>
                   )}
                 </div>

@@ -70,6 +70,7 @@ export interface Goal {
 export interface SupportArea {
   id: string;
   name: string;
+  description?: string;
   color_hex: string;
   icon_slug: string;
   is_default: boolean;

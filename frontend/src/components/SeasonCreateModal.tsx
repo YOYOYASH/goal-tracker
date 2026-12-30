@@ -41,13 +41,13 @@ export function SeasonCreateModal({ open, onOpenChange, onCreated }: SeasonCreat
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] z-50" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[94vw] max-w-md bg-white rounded-2xl border border-spark-border shadow-xl p-6 z-50 space-y-4">
+        <Dialog.Content className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[94vw] max-w-md bg-spark-canvas rounded-2xl border border-spark-border shadow-xl p-6 z-50 space-y-4">
           <div className="flex items-center justify-between border-b border-spark-border pb-3">
             <Dialog.Title className="font-display text-lg font-semibold text-spark-ink">
               Launch 12-Week Season
             </Dialog.Title>
             <Dialog.Close asChild>
-              <button type="button" className="p-1 rounded-lg text-spark-muted hover:bg-slate-100">
+              <button type="button" className="p-1 rounded-lg text-spark-muted hover:bg-spark-subtle">
                 <X className="h-4 w-4" />
               </button>
             </Dialog.Close>

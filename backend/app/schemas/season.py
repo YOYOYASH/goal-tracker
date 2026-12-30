@@ -130,12 +130,14 @@ class ApproachFramingResponse(BaseModel):
 
 class SupportAreaCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=255)
     color_hex: str = Field(default="#64748B", pattern=r"^#[0-9A-Fa-f]{6}$")
     icon_slug: str = Field(default="folder", max_length=50)
 
 
 class SupportAreaUpdate(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=80)
+    description: Optional[str] = Field(default=None, max_length=255)
     color_hex: Optional[str] = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
     icon_slug: Optional[str] = Field(default=None, max_length=50)
 
@@ -143,6 +145,7 @@ class SupportAreaUpdate(BaseModel):
 class SupportAreaOut(BaseModel):
     id: uuid.UUID
     name: str
+    description: str = ""
     color_hex: str
     icon_slug: str
     is_default: bool

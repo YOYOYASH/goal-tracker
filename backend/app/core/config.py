@@ -1,14 +1,33 @@
 from __future__ import annotations
 
+import json
+import os
 from functools import lru_cache
 from pathlib import Path
-from typing import List
+from typing import Any, List
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
+PROD_FRONTEND_URL = "https://goal-tracker-xi-eight.vercel.app"
+PROD_BACKEND_URL = "https://goal-tracker-5qvy.onrender.com"
+
+
+def _default_frontend_url() -> str:
+    if os.getenv("RENDER") or os.getenv("RENDER_EXTERNAL_URL"):
+        return PROD_FRONTEND_URL
+    return "http://localhost:5173"
+
+
+def _default_google_redirect_uri() -> str:
+    render_url = os.getenv("RENDER_EXTERNAL_URL")
+    if render_url:
+        return f"{render_url.rstrip('/')}/api/integrations/gcal/callback"
+    if os.getenv("RENDER"):
+        return f"{PROD_BACKEND_URL}/api/integrations/gcal/callback"
+    return "http://localhost:8000/api/integrations/gcal/callback"
 
 
 class Settings(BaseSettings):
@@ -23,9 +42,13 @@ class Settings(BaseSettings):
     app_name: str = "SPARK Goal & Time-Blocking API"
     app_env: str = "development"
     api_prefix: str = "/api"
-    frontend_url: str = "http://localhost:5173"
+    frontend_url: str = Field(default_factory=_default_frontend_url)
     cors_origins: List[str] = Field(
-        default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]
+        default_factory=lambda: [
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            PROD_FRONTEND_URL,
+        ]
     )
 
     # Database: SQLite by default, swap DATABASE_URL for PostgreSQL
@@ -50,7 +73,7 @@ class Settings(BaseSettings):
     # Google Calendar OAuth 2.0 (optional; ICS fallback works without these)
     google_client_id: str | None = None
     google_client_secret: str | None = None
-    google_redirect_uri: str = "http://localhost:8000/api/integrations/gcal/callback"
+    google_redirect_uri: str = Field(default_factory=_default_google_redirect_uri)
     gcal_sync_interval_minutes: int = 15
 
     # Optional Notification Hooks (V2)
@@ -62,6 +85,40 @@ class Settings(BaseSettings):
     vapid_public_key: str | None = None
     vapid_private_key: str | None = None
     vapid_subject: str | None = None
+
+    @field_validator("frontend_url", mode="before")
+    @classmethod
+    def strip_frontend_slash(cls, v: Any) -> str:
+        return str(v or _default_frontend_url()).strip().rstrip("/")
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, v: Any) -> List[str]:
+        if isinstance(v, str):
+            raw = v.strip()
+            if raw.startswith("["):
+                items = json.loads(raw)
+            else:
+                items = [part.strip() for part in raw.split(",") if part.strip()]
+        elif isinstance(v, list):
+            items = [str(part).strip() for part in v if str(part).strip()]
+        else:
+            items = []
+
+        normalized = [item.rstrip("/") for item in items if item]
+        if PROD_FRONTEND_URL not in normalized:
+            normalized.append(PROD_FRONTEND_URL)
+        return normalized
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def normalize_database_url(cls, v: Any) -> str:
+        url = str(v).strip()
+        if url.startswith("postgres://"):
+            return "postgresql+psycopg://" + url[len("postgres://") :]
+        if url.startswith("postgresql://"):
+            return "postgresql+psycopg://" + url[len("postgresql://") :]
+        return url
 
 
 @lru_cache

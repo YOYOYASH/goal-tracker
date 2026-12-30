@@ -3,12 +3,13 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import List
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session, selectinload
 
@@ -116,18 +117,48 @@ def update_integration_settings(
 # ---- GOOGLE CALENDAR OAUTH & TWO-WAY SYNC ----
 
 
+def _resolve_oauth_urls(request: Request) -> tuple[str, str]:
+    """Resolve callback redirect_uri and originating frontend_url for OAuth state."""
+    cfg = get_settings()
+    redirect_uri = cfg.google_redirect_uri
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "https"
+    if (
+        redirect_uri.startswith("http://localhost")
+        and host
+        and not host.startswith("localhost")
+        and not host.startswith("127.0.0.1")
+    ):
+        redirect_uri = f"{proto}://{host}{cfg.api_prefix}/integrations/gcal/callback"
+
+    frontend_origin = cfg.frontend_url
+    origin_hdr = (request.headers.get("origin") or "").strip().rstrip("/")
+    if origin_hdr and (
+        origin_hdr in cfg.cors_origins
+        or re.match(r"^https://goal-tracker(?:-[a-z0-9-]+)?\.vercel\.app$", origin_hdr)
+    ):
+        frontend_origin = origin_hdr
+
+    return redirect_uri, frontend_origin
+
+
 @router.get("/integrations/gcal/auth-url")
-def get_gcal_auth_url(current_user: User = Depends(get_current_user)):
+def get_gcal_auth_url(request: Request, current_user: User = Depends(get_current_user)):
     if not is_gcal_oauth_configured():
         raise HTTPException(
             status_code=400,
             detail="Google OAuth is not configured on the server (set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET), or use an ICS feed URL fallback.",
         )
+    redirect_uri, frontend_origin = _resolve_oauth_urls(request)
     state_token = create_access_token(
         str(current_user.id),
-        extra={"purpose": "gcal_oauth"},
+        extra={
+            "purpose": "gcal_oauth",
+            "redirect_uri": redirect_uri,
+            "frontend_origin": frontend_origin,
+        },
     )
-    return {"auth_url": build_gcal_auth_url(state_token)}
+    return {"auth_url": build_gcal_auth_url(state_token, redirect_uri=redirect_uri)}
 
 
 @router.get("/integrations/gcal/callback")
@@ -149,7 +180,10 @@ async def gcal_oauth_callback(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    tokens = await exchange_gcal_code(code)
+    redirect_uri = claims.get("redirect_uri") or cfg.google_redirect_uri
+    frontend_origin = (claims.get("frontend_origin") or cfg.frontend_url).rstrip("/")
+
+    tokens = await exchange_gcal_code(code, redirect_uri=redirect_uri)
     row = ensure_integration_settings(db, user)
     access_token = tokens.get("access_token")
     refresh_token = tokens.get("refresh_token")
@@ -164,7 +198,7 @@ async def gcal_oauth_callback(
     db.commit()
 
     await sync_calendar_for_user(db, user, row)
-    return RedirectResponse(url=f"{cfg.frontend_url}/settings?gcal=connected")
+    return RedirectResponse(url=f"{frontend_origin}/settings?gcal=connected")
 
 
 @router.post("/integrations/gcal/sync")

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { CalendarClock, ShieldAlert, X, Zap } from "lucide-react";
-import { apiFetch } from "../lib/api";
+import { ApiError, apiFetch } from "../lib/api";
 import type { RoadblockPlan, SkipReason, SkipResponse, TimeBlock } from "../types/spark";
 
 interface WoopFallbackModalProps {
@@ -31,10 +31,12 @@ export function WoopFallbackModal({
   const [roadblocks, setRoadblocks] = useState<RoadblockPlan[]>([]);
   const [selectedRbId, setSelectedRbId] = useState<string>("");
   const [rescheduleTime, setRescheduleTime] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!open || !block) return;
+    setError(null);
     setSkipNotes("");
     const tomorrow = new Date(new Date(block.start_time).getTime() + 24 * 3600_000);
     const localIso = new Date(tomorrow.getTime() - tomorrow.getTimezoneOffset() * 60_000)
@@ -62,6 +64,7 @@ export function WoopFallbackModal({
 
   const executeAction = async (action: "USE_FALLBACK" | "RESCHEDULE" | "SKIP") => {
     if (!block) return;
+    setError(null);
     setBusy(true);
     try {
       const payload: Record<string, unknown> = {
@@ -81,6 +84,8 @@ export function WoopFallbackModal({
       });
       onResolved(res);
       onOpenChange(false);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not update block.");
     } finally {
       setBusy(false);
     }
@@ -90,7 +95,7 @@ export function WoopFallbackModal({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px] z-50" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[94vw] max-w-lg bg-white rounded-2xl border border-spark-border shadow-xl p-6 z-50 space-y-4">
+        <Dialog.Content className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[94vw] max-w-lg bg-spark-canvas rounded-2xl border border-spark-border shadow-xl p-6 z-50 space-y-4">
           <div className="flex items-start justify-between border-b border-spark-border pb-3">
             <div>
               <Dialog.Title className="font-display text-lg font-semibold text-spark-ink">
@@ -101,7 +106,7 @@ export function WoopFallbackModal({
               </Dialog.Description>
             </div>
             <Dialog.Close asChild>
-              <button type="button" className="p-1.5 rounded-lg text-spark-muted hover:bg-slate-100">
+              <button type="button" className="p-1.5 rounded-lg text-spark-muted hover:bg-spark-subtle">
                 <X className="h-4 w-4" />
               </button>
             </Dialog.Close>
@@ -123,7 +128,7 @@ export function WoopFallbackModal({
           </div>
 
           {activeRb ? (
-            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-2.5">
+            <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/50 p-4 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-spark-caution">
                   <Zap className="h-4 w-4" />
@@ -161,7 +166,7 @@ export function WoopFallbackModal({
               </button>
             </div>
           ) : (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-spark-muted">
+            <div className="rounded-xl border border-spark-border bg-spark-subtle p-3 text-xs text-spark-muted">
               No WOOP fallback attached (Support Area or unassigned block). You can reschedule or log
               the skip reason below.
             </div>
@@ -191,6 +196,15 @@ export function WoopFallbackModal({
             </div>
           </div>
 
+          {error && (
+            <div
+              role="alert"
+              className="rounded-md border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-2 text-xs text-spark-friction"
+            >
+              {error}
+            </div>
+          )}
+
           {/* Option 3: Confirm Skip */}
           <div className="space-y-2 pt-1 border-t border-spark-border">
             <input
@@ -204,7 +218,7 @@ export function WoopFallbackModal({
               type="button"
               disabled={busy}
               onClick={() => executeAction("SKIP")}
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-spark-friction text-xs font-semibold py-2"
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-950/80 text-spark-friction text-xs font-semibold py-2"
             >
               <ShieldAlert className="h-3.5 w-3.5" />
               Confirm Skip & Log Root Cause

@@ -85,7 +85,7 @@ export function BlockSeriesModal({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] z-50" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[94vw] max-w-xl max-h-[90vh] overflow-y-auto bg-white rounded-2xl border border-spark-border shadow-xl p-6 z-50 space-y-4">
+        <Dialog.Content className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[94vw] max-w-xl max-h-[90vh] overflow-y-auto bg-spark-canvas rounded-2xl border border-spark-border shadow-xl p-6 z-50 space-y-4">
           <div className="flex items-start justify-between border-b border-spark-border pb-3">
             <div>
               <Dialog.Title className="font-display text-lg font-semibold text-spark-ink flex items-center gap-2">
@@ -97,7 +97,7 @@ export function BlockSeriesModal({
               </Dialog.Description>
             </div>
             <Dialog.Close asChild>
-              <button type="button" className="p-1.5 rounded-lg text-spark-muted hover:bg-slate-100">
+              <button type="button" className="p-1.5 rounded-lg text-spark-muted hover:bg-spark-subtle">
                 <X className="h-4 w-4" />
               </button>
             </Dialog.Close>
@@ -150,7 +150,7 @@ export function BlockSeriesModal({
                   className={`px-2.5 py-1 rounded-md text-xs font-semibold border ${
                     days.includes(idx)
                       ? "bg-spark-accent text-white border-spark-accent"
-                      : "bg-white text-spark-ink border-spark-border"
+                      : "bg-spark-canvas text-spark-ink border-spark-border"
                   }`}
                 >
                   {day}

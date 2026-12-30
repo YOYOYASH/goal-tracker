@@ -27,11 +27,11 @@ def is_gcal_oauth_configured() -> bool:
     return bool(cfg.google_client_id and cfg.google_client_secret)
 
 
-def build_gcal_auth_url(state_token: str) -> str:
+def build_gcal_auth_url(state_token: str, redirect_uri: Optional[str] = None) -> str:
     cfg = get_settings()
     params = {
         "client_id": cfg.google_client_id,
-        "redirect_uri": cfg.google_redirect_uri,
+        "redirect_uri": redirect_uri or cfg.google_redirect_uri,
         "response_type": "code",
         "scope": GOOGLE_CALENDAR_SCOPES,
         "access_type": "offline",
@@ -41,7 +41,7 @@ def build_gcal_auth_url(state_token: str) -> str:
     return f"{GOOGLE_AUTH_URL}?{urlencode(params)}"
 
 
-async def exchange_gcal_code(code: str) -> Dict[str, Any]:
+async def exchange_gcal_code(code: str, redirect_uri: Optional[str] = None) -> Dict[str, Any]:
     cfg = get_settings()
     async with httpx.AsyncClient(timeout=15.0) as client:
         resp = await client.post(
@@ -50,7 +50,7 @@ async def exchange_gcal_code(code: str) -> Dict[str, Any]:
                 "code": code,
                 "client_id": cfg.google_client_id,
                 "client_secret": cfg.google_client_secret,
-                "redirect_uri": cfg.google_redirect_uri,
+                "redirect_uri": redirect_uri or cfg.google_redirect_uri,
                 "grant_type": "authorization_code",
             },
         )
@@ -263,16 +263,54 @@ def parse_ics_events(ics_text: str) -> List[Dict[str, Any]]:
     return events
 
 
+async def _list_gcal_events_paginated(
+    client: httpx.AsyncClient,
+    cal_id: str,
+    headers: Dict[str, str],
+    window_min: str,
+    window_max: str,
+    show_deleted: bool = False,
+) -> tuple[bool, List[Dict[str, Any]]]:
+    """Fetch all events in [window_min, window_max] across pages. Returns (complete, items)."""
+    items: List[Dict[str, Any]] = []
+    page_token: Optional[str] = None
+    while True:
+        params: Dict[str, Any] = {
+            "timeMin": window_min,
+            "timeMax": window_max,
+            "singleEvents": "true",
+            "maxResults": 250,
+            "showDeleted": "true" if show_deleted else "false",
+        }
+        if page_token:
+            params["pageToken"] = page_token
+        resp = await client.get(
+            f"{GOOGLE_CALENDAR_API}/calendars/{cal_id}/events",
+            headers=headers,
+            params=params,
+        )
+        if not resp.is_success:
+            return False, items
+        body = resp.json()
+        items.extend(body.get("items", []))
+        page_token = body.get("nextPageToken")
+        if not page_token:
+            return True, items
+
+
 async def sync_calendar_for_user(
     db: Session, user: User, settings_row: UserIntegrationSettings
 ) -> Dict[str, Any]:
     """Run two-way Google Calendar sync (dedicated SPARK calendar + overlay calendars) and ICS fallback."""
     pushed = 0
     pulled_updates = 0
+    pulled_deletions = 0
     overlay_events_synced = 0
     now = datetime.now(timezone.utc)
-    window_min = (now - timedelta(days=14)).isoformat()
-    window_max = (now + timedelta(days=45)).isoformat()
+    window_min_dt = now - timedelta(days=14)
+    window_max_dt = now + timedelta(days=45)
+    window_min = window_min_dt.isoformat()
+    window_max = window_max_dt.isoformat()
 
     if settings_row.gcal_connected:
         access_token = await _refresh_access_token(db, settings_row)
@@ -280,45 +318,54 @@ async def sync_calendar_for_user(
             cal_id = await ensure_spark_calendar(db, settings_row, access_token)
             headers = {"Authorization": f"Bearer {access_token}"}
 
-            # 1) Push unsynced local SPARK blocks
-            unsynced = (
-                db.query(TimeBlock)
-                .filter(
-                    TimeBlock.user_id == user.id,
-                    TimeBlock.gcal_event_id.is_(None),
-                    TimeBlock.start_time >= now - timedelta(days=14),
-                )
-                .all()
-            )
-            for block in unsynced:
-                await push_block_to_gcal(db, settings_row, block)
-                if block.gcal_event_id:
-                    pushed += 1
-
-            # 2) Pull updates made in Google Calendar back into SPARK TimeBlocks
             async with httpx.AsyncClient(timeout=20.0) as client:
-                spark_resp = await client.get(
-                    f"{GOOGLE_CALENDAR_API}/calendars/{cal_id}/events",
-                    headers=headers,
-                    params={"timeMin": window_min, "timeMax": window_max, "singleEvents": "true"},
+                # 1) Pull updates AND remote deletions from the dedicated SPARK Google Calendar first
+                fetch_ok, spark_items = await _list_gcal_events_paginated(
+                    client,
+                    cal_id,
+                    headers,
+                    window_min,
+                    window_max,
+                    show_deleted=True,
                 )
-                if spark_resp.is_success:
-                    for item in spark_resp.json().get("items", []):
+                if fetch_ok:
+                    active_gcal_ids: set[str] = set()
+                    cancelled_gcal_ids: set[str] = set()
+
+                    for item in spark_items:
+                        evt_id = item.get("id")
+                        if item.get("status") == "cancelled":
+                            if evt_id:
+                                cancelled_gcal_ids.add(evt_id)
+                            continue
+                        if evt_id:
+                            active_gcal_ids.add(evt_id)
+
                         ext_props = item.get("extendedProperties", {}).get("private", {})
                         spark_id = ext_props.get("spark_block_id")
-                        if not spark_id:
-                            continue
-                        try:
-                            block_uuid = uuid.UUID(spark_id)
-                        except ValueError:
-                            continue
-                        block = (
-                            db.query(TimeBlock)
-                            .filter(TimeBlock.id == block_uuid, TimeBlock.user_id == user.id)
-                            .first()
-                        )
+                        block = None
+                        if spark_id:
+                            try:
+                                block_uuid = uuid.UUID(spark_id)
+                                block = (
+                                    db.query(TimeBlock)
+                                    .filter(TimeBlock.id == block_uuid, TimeBlock.user_id == user.id)
+                                    .first()
+                                )
+                            except ValueError:
+                                block = None
+                        if not block and evt_id:
+                            block = (
+                                db.query(TimeBlock)
+                                .filter(
+                                    TimeBlock.user_id == user.id,
+                                    TimeBlock.gcal_event_id == evt_id,
+                                )
+                                .first()
+                            )
                         if not block:
                             continue
+
                         s_raw = item.get("start", {}).get("dateTime")
                         e_raw = item.get("end", {}).get("dateTime")
                         if s_raw and e_raw:
@@ -330,7 +377,30 @@ async def sync_calendar_for_user(
                                 block.last_synced_at = now
                                 pulled_updates += 1
 
-                # 3) Pull overlay events (primary + user-selected calendars) as read-only busy blocks
+                    # Delete local SPARK blocks whose Google Calendar event was deleted/cancelled on another device
+                    synced_local_blocks = (
+                        db.query(TimeBlock)
+                        .filter(
+                            TimeBlock.user_id == user.id,
+                            TimeBlock.gcal_event_id.is_not(None),
+                            TimeBlock.start_time >= window_min_dt,
+                            TimeBlock.start_time <= window_max_dt,
+                        )
+                        .all()
+                    )
+                    for local_block in synced_local_blocks:
+                        if local_block.gcal_calendar_id and local_block.gcal_calendar_id != cal_id:
+                            continue
+                        if (
+                            local_block.gcal_event_id in cancelled_gcal_ids
+                            or local_block.gcal_event_id not in active_gcal_ids
+                        ):
+                            db.delete(local_block)
+                            pulled_deletions += 1
+                    if pulled_deletions:
+                        db.flush()
+
+                # 2) Pull overlay events (primary + user-selected calendars) as read-only busy blocks
                 try:
                     overlay_ids = json.loads(settings_row.gcal_overlay_calendar_ids or '["primary"]')
                 except json.JSONDecodeError:
@@ -339,24 +409,22 @@ async def sync_calendar_for_user(
                 for ov_cal_id in overlay_ids:
                     if ov_cal_id == cal_id:
                         continue
-                    ov_resp = await client.get(
-                        f"{GOOGLE_CALENDAR_API}/calendars/{ov_cal_id}/events",
-                        headers=headers,
-                        params={
-                            "timeMin": window_min,
-                            "timeMax": window_max,
-                            "singleEvents": "true",
-                            "maxResults": 250,
-                        },
+                    ov_ok, ov_items = await _list_gcal_events_paginated(
+                        client,
+                        ov_cal_id,
+                        headers,
+                        window_min,
+                        window_max,
+                        show_deleted=False,
                     )
-                    if not ov_resp.is_success:
+                    if not ov_ok:
                         continue
                     db.query(ExternalCalendarEvent).filter(
                         ExternalCalendarEvent.user_id == user.id,
                         ExternalCalendarEvent.source == "gcal",
                         ExternalCalendarEvent.calendar_id == ov_cal_id,
                     ).delete()
-                    for item in ov_resp.json().get("items", []):
+                    for item in ov_items:
                         if item.get("status") == "cancelled":
                             continue
                         start_obj = item.get("start", {})
@@ -385,6 +453,21 @@ async def sync_calendar_for_user(
                             )
                         )
                         overlay_events_synced += 1
+
+            # 3) Push newly created local SPARK blocks (gcal_event_id is None)
+            unsynced = (
+                db.query(TimeBlock)
+                .filter(
+                    TimeBlock.user_id == user.id,
+                    TimeBlock.gcal_event_id.is_(None),
+                    TimeBlock.start_time >= window_min_dt,
+                )
+                .all()
+            )
+            for block in unsynced:
+                await push_block_to_gcal(db, settings_row, block)
+                if block.gcal_event_id:
+                    pushed += 1
 
     # 4) ICS feed URL fallback / supplementary overlay
     if settings_row.gcal_ics_url:
@@ -416,6 +499,7 @@ async def sync_calendar_for_user(
     return {
         "pushed_blocks": pushed,
         "pulled_block_updates": pulled_updates,
+        "pulled_block_deletions": pulled_deletions,
         "overlay_events_synced": overlay_events_synced,
         "synced_at": now.isoformat(),
     }

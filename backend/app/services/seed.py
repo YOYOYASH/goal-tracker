@@ -17,22 +17,46 @@ from app.services.telemetry import compute_weekly_telemetry, safe_zoneinfo
 
 
 DEFAULT_SUPPORT_AREAS = [
-    ("Inbox", "#64748B", "inbox"),
-    ("Operational Admin", "#475569", "briefcase"),
-    ("Personal Maintenance", "#0F766E", "heart-pulse"),
+    (
+        "Inbox",
+        "Quick captures, one-off errands, or unsorted to-dos you haven't placed yet.",
+        "#64748B",
+        "inbox",
+    ),
+    (
+        "Operational Admin",
+        "Paying bills, replying to emails, renewing documents, or routine work maintenance.",
+        "#475569",
+        "briefcase",
+    ),
+    (
+        "Personal Maintenance",
+        "Grocery runs, house chores, laundry, or general appointments.",
+        "#0F766E",
+        "heart-pulse",
+    ),
 ]
 
 
 def ensure_default_support_areas(db: Session, user: User) -> List[SupportArea]:
     existing = db.query(SupportArea).filter(SupportArea.user_id == user.id).all()
     if existing:
+        desc_by_name = {name: desc for name, desc, _, _ in DEFAULT_SUPPORT_AREAS}
+        changed = False
+        for area in existing:
+            if not area.description and area.name in desc_by_name:
+                area.description = desc_by_name[area.name]
+                changed = True
+        if changed:
+            db.flush()
         return existing
 
     created: List[SupportArea] = []
-    for name, color, icon in DEFAULT_SUPPORT_AREAS:
+    for name, description, color, icon in DEFAULT_SUPPORT_AREAS:
         area = SupportArea(
             user_id=user.id,
             name=name,
+            description=description,
             color_hex=color,
             icon_slug=icon,
             is_default=True,

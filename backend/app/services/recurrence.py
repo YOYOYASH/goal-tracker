@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.models.enums import BlockState
 from app.models.planning import BlockSeries, TimeBlock
 from app.models.user import User
+from app.services.conflicts import find_slot_conflict
 from app.services.telemetry import safe_zoneinfo
 
 
@@ -67,14 +68,19 @@ def materialize_series_for_week(
 
             local_start = datetime.combine(target_date, time(hour=hh, minute=mm), tzinfo=tz)
             local_end = local_start + timedelta(minutes=series.duration_mins)
+            start_utc_slot = local_start.astimezone(timezone.utc)
+            end_utc_slot = local_end.astimezone(timezone.utc)
+            if find_slot_conflict(db, user.id, start_utc_slot, end_utc_slot) is not None:
+                continue
+
             block = TimeBlock(
                 user_id=user.id,
                 goal_id=series.goal_id,
                 support_area_id=series.support_area_id,
                 series_id=series.id,
                 title=series.title,
-                start_time=local_start.astimezone(timezone.utc),
-                end_time=local_end.astimezone(timezone.utc),
+                start_time=start_utc_slot,
+                end_time=end_utc_slot,
                 energy_level=series.energy_level,
                 state=BlockState.PLANNED,
                 where_statement=series.where_statement,

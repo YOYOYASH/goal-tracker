@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CheckCircle2, Copy, Sparkles } from "lucide-react";
+import { ThemeToggle } from "../components/ThemeToggle";
 import { apiFetch } from "../lib/api";
 import { formatSkipReason } from "../lib/time";
 import type {
@@ -114,7 +115,7 @@ export function SundayReviewPage() {
 
   return (
     <div className="min-h-screen bg-spark-rail">
-      <header className="h-14 bg-white border-b border-spark-border px-4 sm:px-8 flex items-center justify-between">
+      <header className="h-14 bg-spark-canvas border-b border-spark-border px-4 sm:px-8 flex items-center justify-between">
         <button
           type="button"
           onClick={() => navigate("/")}
@@ -140,6 +141,7 @@ export function SundayReviewPage() {
               </option>
             ))}
           </select>
+          <ThemeToggle />
         </div>
       </header>
 
@@ -170,8 +172,8 @@ export function SundayReviewPage() {
                 onClick={() => setStep(n)}
                 className={`rounded-lg py-2 px-2 text-xs font-semibold border transition ${
                   step === n
-                    ? "bg-spark-ink text-white border-spark-ink"
-                    : "bg-white text-spark-muted border-spark-border hover:text-spark-ink"
+                    ? "bg-spark-ink text-spark-canvas border-spark-ink"
+                    : "bg-spark-canvas text-spark-muted border-spark-border hover:text-spark-ink"
                 }`}
               >
                 {label}
@@ -180,7 +182,7 @@ export function SundayReviewPage() {
           })}
         </div>
 
-        <div className="bg-white rounded-2xl border border-spark-border p-6 space-y-5">
+        <div className="bg-spark-canvas rounded-2xl border border-spark-border p-6 space-y-5">
           {step === 1 && (
             <div className="space-y-4">
               <h2 className="text-lg font-bold text-spark-ink">Step 1: Goal Health Audit</h2>
