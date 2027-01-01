@@ -496,6 +496,9 @@ async def sync_calendar_for_user(
 
     settings_row.gcal_last_synced_at = now
     db.commit()
+    from app.services.cache import bump_user_namespace
+
+    bump_user_namespace(user.id, "planning", "settings")
     return {
         "pushed_blocks": pushed,
         "pulled_block_updates": pulled_updates,

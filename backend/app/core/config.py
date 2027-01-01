@@ -57,6 +57,28 @@ class Settings(BaseSettings):
     backup_retention_count: int = 14
     backup_interval_hours: int = 24
 
+    # Upstash Redis caching & rate limiting (supports rediss:// URL or Upstash REST credentials)
+    redis_url: str | None = None
+    upstash_redis_url: str | None = None
+    upstash_redis_rest_url: str | None = None
+    upstash_redis_rest_token: str | None = None
+    cache_enabled: bool = True
+    cache_user_ttl_seconds: int = 300
+    cache_workspace_ttl_seconds: int = 180
+    cache_share_ttl_seconds: int = 45
+
+    rate_limit_enabled: bool = True
+    rate_limit_default_requests: int = 120
+    rate_limit_default_window_seconds: int = 60
+    rate_limit_auth_requests: int = 20
+    rate_limit_auth_window_seconds: int = 60
+    rate_limit_coach_requests: int = 15
+    rate_limit_coach_window_seconds: int = 60
+    rate_limit_sync_requests: int = 10
+    rate_limit_sync_window_seconds: int = 60
+    rate_limit_share_requests: int = 20
+    rate_limit_share_window_seconds: int = 60
+
     # Security & AES-256 Encryption
     jwt_secret_key: str = "spark-dev-jwt-secret-change-in-production-32bytes!"
     jwt_algorithm: str = "HS256"
@@ -124,6 +146,11 @@ class Settings(BaseSettings):
         if PROD_FRONTEND_URL not in normalized:
             normalized.append(PROD_FRONTEND_URL)
         return normalized
+
+    @property
+    def resolved_redis_url(self) -> str | None:
+        raw = (self.redis_url or self.upstash_redis_url or "").strip()
+        return raw or None
 
     @field_validator("database_url", mode="before")
     @classmethod

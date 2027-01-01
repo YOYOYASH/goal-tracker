@@ -24,6 +24,7 @@ from app.schemas.auth import (
     UserOut,
     UserUpdateRequest,
 )
+from app.services.cache import bump_user_namespace, invalidate_user_profile
 from app.services.seed import (
     ensure_default_support_areas,
     ensure_integration_settings,
@@ -127,10 +128,19 @@ def update_me(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    user = db.query(User).filter(User.id == current_user.id).first()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    tz_changed = False
     if payload.full_name is not None:
-        current_user.full_name = payload.full_name.strip()
+        user.full_name = payload.full_name.strip()
     if payload.timezone is not None:
-        current_user.timezone = safe_zoneinfo(payload.timezone).key
+        new_tz = safe_zoneinfo(payload.timezone).key
+        tz_changed = new_tz != user.timezone
+        user.timezone = new_tz
     db.commit()
-    db.refresh(current_user)
-    return current_user
+    db.refresh(user)
+    invalidate_user_profile(user.id)
+    if tz_changed:
+        bump_user_namespace(user.id, "goals", "planning")
+    return user

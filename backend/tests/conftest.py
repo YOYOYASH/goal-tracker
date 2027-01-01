@@ -16,9 +16,11 @@ os.environ["BACKUP_DIR"] = str(Path(_TMP_DIR, "backups"))
 os.environ["ENCRYPTION_KEY"] = "test-aes256-secret-key-for-unit-tests"
 os.environ["JWT_SECRET_KEY"] = "test-jwt-secret-key-for-unit-tests"
 
+from app.core.config import get_settings  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.session import get_db  # noqa: E402
 from app.main import app  # noqa: E402
+from app.services.cache import reset_cache_store  # noqa: E402
 
 test_engine = create_engine(
     os.environ["DATABASE_URL"],
@@ -41,9 +43,13 @@ TestingSessionLocal = sessionmaker(
 
 @pytest.fixture(autouse=True)
 def reset_db():
+    get_settings.cache_clear()
+    reset_cache_store()
     Base.metadata.drop_all(bind=test_engine)
     Base.metadata.create_all(bind=test_engine)
     yield
+    get_settings.cache_clear()
+    reset_cache_store()
 
 
 def _override_get_db():

@@ -12,6 +12,7 @@ from app.core.security import decode_token
 from app.db.session import get_db
 from app.models.season import Season
 from app.models.user import User
+from app.services.cache import get_cached_user_profile, set_cached_user_profile
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -47,12 +48,25 @@ def get_current_user(
             detail="Malformed token subject",
         )
 
+    cached = get_cached_user_profile(user_id)
+    if cached:
+        return User(
+            id=user_id,
+            email=cached["email"],
+            password_hash="",
+            full_name=cached["full_name"],
+            timezone=cached["timezone"],
+            is_demo=bool(cached["is_demo"]),
+            created_at=cached["created_at"],
+        )
+
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User not found",
         )
+    set_cached_user_profile(user)
     return user
 
 

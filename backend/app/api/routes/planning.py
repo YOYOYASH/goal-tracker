@@ -5,10 +5,11 @@ import uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, resolve_user_season
+from app.core.config import get_settings
 from app.db.session import get_db
 from app.models.enums import BlockState, EnergyLevel
 from app.models.goal import Goal, RoadblockPlan, SupportArea
@@ -30,6 +31,7 @@ from app.schemas.planning import (
     TimeBlockUpdate,
 )
 from app.schemas.season import RoadblockPlanOut
+from app.services.cache import bump_user_namespace, cached_user_fetch
 from app.services.conflicts import ensure_slot_is_empty
 from app.services.gcal import delete_block_from_gcal, push_block_to_gcal
 from app.services.recurrence import materialize_series_for_week
@@ -116,20 +118,34 @@ async def _delete_block_gcal_bg(
 
 @router.get("/tasks", response_model=List[TaskOut])
 def list_tasks(
+    response: Response,
     goal_id: Optional[uuid.UUID] = None,
     support_area_id: Optional[uuid.UUID] = None,
     include_completed: bool = True,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    query = db.query(Task).filter(Task.user_id == current_user.id)
-    if goal_id:
-        query = query.filter(Task.goal_id == goal_id)
-    if support_area_id:
-        query = query.filter(Task.support_area_id == support_area_id)
-    if not include_completed:
-        query = query.filter(Task.is_completed.is_(False))
-    return query.order_by(Task.is_completed.asc(), Task.created_at.desc()).all()
+    ttl = get_settings().cache_workspace_ttl_seconds
+
+    def _load():
+        query = db.query(Task).filter(Task.user_id == current_user.id)
+        if goal_id:
+            query = query.filter(Task.goal_id == goal_id)
+        if support_area_id:
+            query = query.filter(Task.support_area_id == support_area_id)
+        if not include_completed:
+            query = query.filter(Task.is_completed.is_(False))
+        return query.order_by(Task.is_completed.asc(), Task.created_at.desc()).all()
+
+    return cached_user_fetch(
+        current_user.id,
+        ("planning",),
+        f"tasks:{goal_id}:{support_area_id}:{include_completed}",
+        ttl,
+        _load,
+        schema=List[TaskOut],
+        response=response,
+    )
 
 
 @router.post("/tasks", response_model=TaskOut, status_code=status.HTTP_201_CREATED)
@@ -161,6 +177,7 @@ def create_task(
     db.add(task)
     db.commit()
     db.refresh(task)
+    bump_user_namespace(current_user.id, "planning")
     return task
 
 
@@ -191,6 +208,7 @@ def update_task(
 
     db.commit()
     db.refresh(task)
+    bump_user_namespace(current_user.id, "planning")
     return task
 
 
@@ -205,6 +223,7 @@ def delete_task(
         raise HTTPException(status_code=404, detail="Task not found")
     db.delete(task)
     db.commit()
+    bump_user_namespace(current_user.id, "planning")
 
 
 # ---- RECURRING BLOCK SERIES ----
@@ -229,16 +248,30 @@ def _serialize_series(s: BlockSeries) -> BlockSeriesOut:
 
 @router.get("/block-series", response_model=List[BlockSeriesOut])
 def list_block_series(
+    response: Response,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    rows = (
-        db.query(BlockSeries)
-        .filter(BlockSeries.user_id == current_user.id)
-        .order_by(BlockSeries.created_at.desc())
-        .all()
+    ttl = get_settings().cache_workspace_ttl_seconds
+
+    def _load():
+        rows = (
+            db.query(BlockSeries)
+            .filter(BlockSeries.user_id == current_user.id)
+            .order_by(BlockSeries.created_at.desc())
+            .all()
+        )
+        return [_serialize_series(r) for r in rows]
+
+    return cached_user_fetch(
+        current_user.id,
+        ("planning",),
+        "block_series",
+        ttl,
+        _load,
+        schema=List[BlockSeriesOut],
+        response=response,
     )
-    return [_serialize_series(r) for r in rows]
 
 
 @router.post("/block-series", response_model=BlockSeriesOut, status_code=status.HTTP_201_CREATED)
@@ -268,6 +301,7 @@ def create_block_series(
 
     db.commit()
     db.refresh(series)
+    bump_user_namespace(current_user.id, "planning")
     return _serialize_series(series)
 
 
@@ -286,6 +320,7 @@ def delete_block_series(
         raise HTTPException(status_code=404, detail="BlockSeries not found")
     db.delete(series)
     db.commit()
+    bump_user_namespace(current_user.id, "planning")
 
 
 @router.post("/block-series/materialize", response_model=List[TimeBlockOut])
@@ -298,6 +333,7 @@ def materialize_week_series(
     db.commit()
     for b in created:
         db.refresh(b)
+    bump_user_namespace(current_user.id, "planning")
     return created
 
 
@@ -306,6 +342,7 @@ def materialize_week_series(
 
 @router.get("/time-blocks", response_model=List[TimeBlockOut])
 def list_time_blocks(
+    response: Response,
     start: Optional[datetime] = Query(default=None),
     end: Optional[datetime] = Query(default=None),
     goal_id: Optional[uuid.UUID] = Query(default=None),
@@ -313,16 +350,33 @@ def list_time_blocks(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    query = db.query(TimeBlock).filter(TimeBlock.user_id == current_user.id)
-    if start:
-        query = query.filter(TimeBlock.end_time > start)
-    if end:
-        query = query.filter(TimeBlock.start_time < end)
-    if goal_id:
-        query = query.filter(TimeBlock.goal_id == goal_id)
-    if energy_level:
-        query = query.filter(TimeBlock.energy_level == energy_level)
-    return query.order_by(TimeBlock.start_time.asc()).all()
+    ttl = get_settings().cache_workspace_ttl_seconds
+    subkey = (
+        f"time_blocks:{start.isoformat() if start else ''}:{end.isoformat() if end else ''}:"
+        f"{goal_id or ''}:{energy_level.value if energy_level else ''}"
+    )
+
+    def _load():
+        query = db.query(TimeBlock).filter(TimeBlock.user_id == current_user.id)
+        if start:
+            query = query.filter(TimeBlock.end_time > start)
+        if end:
+            query = query.filter(TimeBlock.start_time < end)
+        if goal_id:
+            query = query.filter(TimeBlock.goal_id == goal_id)
+        if energy_level:
+            query = query.filter(TimeBlock.energy_level == energy_level)
+        return query.order_by(TimeBlock.start_time.asc()).all()
+
+    return cached_user_fetch(
+        current_user.id,
+        ("planning",),
+        subkey,
+        ttl,
+        _load,
+        schema=List[TimeBlockOut],
+        response=response,
+    )
 
 
 @router.post("/time-blocks", response_model=TimeBlockOut, status_code=status.HTTP_201_CREATED)
@@ -371,6 +425,7 @@ def create_time_block(
     db.add(block)
     db.commit()
     db.refresh(block)
+    bump_user_namespace(current_user.id, "planning")
     background_tasks.add_task(_sync_block_gcal_bg, current_user.id, block.id)
     return block
 
@@ -432,6 +487,7 @@ def update_time_block(
 
     db.commit()
     db.refresh(block)
+    bump_user_namespace(current_user.id, "planning")
 
     background_tasks.add_task(_sync_block_gcal_bg, current_user.id, block.id)
     if prev_state != BlockState.COMPLETED and block.state == BlockState.COMPLETED:
@@ -468,6 +524,7 @@ def delete_time_block(
     gcal_id, cal_id = block.gcal_event_id, block.gcal_calendar_id
     db.delete(block)
     db.commit()
+    bump_user_namespace(current_user.id, "planning")
     if gcal_id:
         background_tasks.add_task(_delete_block_gcal_bg, current_user.id, gcal_id, cal_id)
 
@@ -588,6 +645,7 @@ def skip_or_trigger_woop_fallback(
             },
         )
 
+    bump_user_namespace(current_user.id, "planning")
     season = resolve_user_season(db, current_user)
     tel = compute_weekly_telemetry(db, current_user, season)
     return TimeBlockSkipResponse(
@@ -600,14 +658,31 @@ def skip_or_trigger_woop_fallback(
 
 @router.get("/external-events", response_model=List[ExternalCalendarEventOut])
 def list_external_events(
+    response: Response,
     start: Optional[datetime] = Query(default=None),
     end: Optional[datetime] = Query(default=None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    query = db.query(ExternalCalendarEvent).filter(ExternalCalendarEvent.user_id == current_user.id)
-    if start:
-        query = query.filter(ExternalCalendarEvent.end_time > start)
-    if end:
-        query = query.filter(ExternalCalendarEvent.start_time < end)
-    return query.order_by(ExternalCalendarEvent.start_time.asc()).all()
+    ttl = get_settings().cache_workspace_ttl_seconds
+    subkey = f"external_events:{start.isoformat() if start else ''}:{end.isoformat() if end else ''}"
+
+    def _load():
+        query = db.query(ExternalCalendarEvent).filter(
+            ExternalCalendarEvent.user_id == current_user.id
+        )
+        if start:
+            query = query.filter(ExternalCalendarEvent.end_time > start)
+        if end:
+            query = query.filter(ExternalCalendarEvent.start_time < end)
+        return query.order_by(ExternalCalendarEvent.start_time.asc()).all()
+
+    return cached_user_fetch(
+        current_user.id,
+        ("planning",),
+        subkey,
+        ttl,
+        _load,
+        schema=List[ExternalCalendarEventOut],
+        response=response,
+    )

@@ -597,3 +597,245 @@ def test_production_cors_root_health_and_db_url_normalization(client, monkeypatc
     )
 
 
+def test_redis_cache_hits_invalidation_and_upstash_backends(client, monkeypatch):
+    import json as _json
+    import httpx
+    from redis.exceptions import RedisError
+    from app.core.config import Settings
+    from app.services import cache as cache_mod
+
+    health = client.get("/api/health")
+    assert health.status_code == 200
+    assert health.json()["cache"]["status"] in {"ok", "memory-fallback"}
+
+    headers = _register_and_headers(client, email="cache@example.com")
+    s1 = client.post(
+        "/api/seasons",
+        headers=headers,
+        json={"title": "Cached Season 1", "start_date": date.today().isoformat()},
+    ).json()
+
+    # First read populates cache (MISS), second read hits cache (HIT)
+    r1 = client.get("/api/seasons", headers=headers)
+    assert r1.status_code == 200
+    assert r1.headers.get("x-cache") == "MISS"
+    assert len(r1.json()) == 1
+
+    r2 = client.get("/api/seasons", headers=headers)
+    assert r2.status_code == 200
+    assert r2.headers.get("x-cache") == "HIT"
+    assert len(r2.json()) == 1
+
+    # Creating another season bumps namespace version -> next read is MISS with 2 seasons
+    client.post(
+        "/api/seasons",
+        headers=headers,
+        json={"title": "Cached Season 2", "start_date": date.today().isoformat()},
+    )
+    r3 = client.get("/api/seasons", headers=headers)
+    assert r3.status_code == 200
+    assert r3.headers.get("x-cache") == "MISS"
+    assert len(r3.json()) == 2
+
+    # User profile cache + PATCH /auth/me invalidation
+    me1 = client.get("/api/auth/me", headers=headers)
+    assert me1.status_code == 200
+    upd = client.patch(
+        "/api/auth/me",
+        headers=headers,
+        json={"full_name": "Updated Cache User", "timezone": "America/New_York"},
+    )
+    assert upd.status_code == 200
+    me2 = client.get("/api/auth/me", headers=headers)
+    assert me2.json()["full_name"] == "Updated Cache User"
+    assert me2.json()["timezone"] == "America/New_York"
+
+    # Public share cache + buddy reaction invalidation
+    share_cfg = client.post(f"/api/seasons/{s1['id']}/share?enable=true", headers=headers).json()
+    token = share_cfg["share_token"]
+    sh1 = client.get(f"/api/share/{token}")
+    assert sh1.status_code == 200
+    assert sh1.headers.get("x-cache") == "MISS"
+    sh2 = client.get(f"/api/share/{token}")
+    assert sh2.status_code == 200
+    assert sh2.headers.get("x-cache") == "HIT"
+
+    react = client.post(
+        f"/api/share/{token}/reactions",
+        json={"emoji": "🔥", "sender_name": "Buddy", "message": "Nice!"},
+    )
+    assert react.status_code == 201
+    sh3 = client.get(f"/api/share/{token}")
+    assert sh3.headers.get("x-cache") == "MISS"
+    assert len(sh3.json()["reactions"]) == 1
+
+    # Verify Upstash rediss:// client integration & fail-open fallback on RedisError
+    store_data: dict[str, str] = {}
+
+    class FakePipe:
+        def __init__(self, fail: bool = False):
+            self.ops: list[tuple] = []
+            self.fail = fail
+
+        def incr(self, k: str):
+            self.ops.append(("incr", k))
+
+        def expire(self, k: str, ttl: int):
+            self.ops.append(("expire", k, ttl))
+
+        def execute(self):
+            if self.fail:
+                raise RedisError("simulated outage")
+            out = []
+            for op in self.ops:
+                if op[0] == "incr":
+                    nxt = int(store_data.get(op[1], "0")) + 1
+                    store_data[op[1]] = str(nxt)
+                    out.append(nxt)
+                else:
+                    out.append(True)
+            return out
+
+    class FakeRedisClient:
+        fail_all = False
+
+        def ping(self):
+            return True
+
+        def get(self, k: str):
+            if self.fail_all:
+                raise RedisError("down")
+            return store_data.get(k)
+
+        def mget(self, ks):
+            if self.fail_all:
+                raise RedisError("down")
+            return [store_data.get(k) for k in ks]
+
+        def setex(self, k: str, _ttl: int, v: str):
+            if self.fail_all:
+                raise RedisError("down")
+            store_data[k] = v
+
+        def delete(self, *ks):
+            if self.fail_all:
+                raise RedisError("down")
+            for k in ks:
+                store_data.pop(k, None)
+
+        def pipeline(self, transaction=False):
+            return FakePipe(fail=self.fail_all)
+
+    fake_client = FakeRedisClient()
+    monkeypatch.setattr(cache_mod.Redis, "from_url", classmethod(lambda cls, *a, **kw: fake_client))
+    svc = cache_mod.CacheService(Settings(redis_url="rediss://default:tok@example.upstash.io:6379"))
+    assert svc.backend_name == "upstash-redis"
+    assert svc.health_status() == {"backend": "upstash-redis", "status": "ok"}
+    svc.setex("k1", 60, "v1")
+    assert svc.get("k1") == "v1"
+    cnt, _reset = svc.incr_window("rl:test", 60)
+    assert cnt == 1
+
+    # Simulate Redis outage -> fail-open fallback to memory without raising
+    fake_client.fail_all = True
+    svc.setex("k2", 60, "fallback-v2")
+    assert svc.get("k2") == "fallback-v2"
+
+    # Verify Upstash REST backend via httpx.MockTransport
+    rest_kv: dict[str, str] = {}
+
+    def rest_handler(req: httpx.Request) -> httpx.Response:
+        body = _json.loads(req.content.decode("utf-8"))
+        if req.url.path.endswith("/pipeline"):
+            out = []
+            for cmd in body:
+                if cmd[0] == "INCR":
+                    nxt = int(rest_kv.get(cmd[1], "0")) + 1
+                    rest_kv[cmd[1]] = str(nxt)
+                    out.append({"result": nxt})
+                elif cmd[0] == "EXPIRE":
+                    out.append({"result": 1})
+            return httpx.Response(200, json=out)
+        op = body[0]
+        if op == "PING":
+            return httpx.Response(200, json={"result": "PONG"})
+        if op == "SET":
+            rest_kv[body[1]] = body[2]
+            return httpx.Response(200, json={"result": "OK"})
+        if op == "GET":
+            return httpx.Response(200, json={"result": rest_kv.get(body[1])})
+        if op == "MGET":
+            return httpx.Response(200, json={"result": [rest_kv.get(k) for k in body[1:]]})
+        if op == "DEL":
+            for k in body[1:]:
+                rest_kv.pop(k, None)
+            return httpx.Response(200, json={"result": 1})
+        return httpx.Response(400, json={"error": "unknown"})
+
+    rest_svc = cache_mod.CacheService(
+        Settings(
+            upstash_redis_rest_url="https://demo.upstash.io",
+            upstash_redis_rest_token="rest-token",
+        )
+    )
+    rest_svc._primary._client = httpx.Client(
+        base_url="https://demo.upstash.io",
+        transport=httpx.MockTransport(rest_handler),
+    )
+    assert rest_svc.backend_name == "upstash-rest"
+    assert rest_svc.health_status() == {"backend": "upstash-rest", "status": "ok"}
+    rest_svc.setex("rk", 30, "rv")
+    assert rest_svc.get("rk") == "rv"
+    rcount, _ = rest_svc.incr_window("rl:rest", 60)
+    assert rcount == 1
+
+
+def test_rate_limiting_buckets_headers_and_429_cors(client, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("RATE_LIMIT_AUTH_REQUESTS", "3")
+    monkeypatch.setenv("RATE_LIMIT_AUTH_WINDOW_SECONDS", "60")
+    monkeypatch.setenv("RATE_LIMIT_DEFAULT_REQUESTS", "4")
+    monkeypatch.setenv("RATE_LIMIT_DEFAULT_WINDOW_SECONDS", "60")
+    get_settings.cache_clear()
+
+    origin = "https://goal-tracker-xi-eight.vercel.app"
+    # Auth bucket allows 3 requests, blocks the 4th with 429 + Retry-After + CORS header
+    for i in range(3):
+        resp = client.post(
+            "/api/auth/login",
+            headers={"Origin": origin},
+            json={"email": "nobody@example.com", "password": "wrongpassword"},
+        )
+        assert resp.status_code == 401
+        assert resp.headers.get("x-ratelimit-limit") == "3"
+        assert resp.headers.get("x-ratelimit-remaining") == str(2 - i)
+        assert resp.headers.get("x-ratelimit-reset")
+
+    blocked = client.post(
+        "/api/auth/login",
+        headers={"Origin": origin},
+        json={"email": "nobody@example.com", "password": "wrongpassword"},
+    )
+    assert blocked.status_code == 429
+    assert int(blocked.headers.get("retry-after", "0")) >= 1
+    assert blocked.headers.get("x-ratelimit-remaining") == "0"
+    assert blocked.headers.get("access-control-allow-origin") == origin
+
+    # Health check remains exempt from rate limiting
+    assert client.get("/api/health").status_code == 200
+
+    # Authenticated default API bucket tracks independently from auth bucket
+    monkeypatch.setenv("RATE_LIMIT_AUTH_REQUESTS", "20")
+    get_settings.cache_clear()
+    headers = _register_and_headers(client, email="rluser@example.com")
+    for _ in range(4):
+        ok = client.get("/api/seasons", headers=headers)
+        assert ok.status_code == 200
+        assert ok.headers.get("x-ratelimit-limit") == "4"
+
+    api_blocked = client.get("/api/seasons", headers=headers)
+    assert api_blocked.status_code == 429
+
+
+

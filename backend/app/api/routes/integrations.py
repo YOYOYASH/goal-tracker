@@ -35,6 +35,7 @@ from app.schemas.integrations import (
     WebhookUpdate,
 )
 from app.services.backups import run_rolling_backup
+from app.services.cache import bump_user_namespace, cached_user_fetch
 from app.services.gcal import (
     build_gcal_auth_url,
     exchange_gcal_code,
@@ -72,12 +73,26 @@ def _serialize_settings(row: UserIntegrationSettings) -> IntegrationSettingsOut:
 
 @router.get("/integrations/settings", response_model=IntegrationSettingsOut)
 def get_integration_settings(
+    response: Response,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    row = ensure_integration_settings(db, current_user)
-    db.commit()
-    return _serialize_settings(row)
+    ttl = get_settings().cache_workspace_ttl_seconds
+
+    def _load():
+        row = ensure_integration_settings(db, current_user)
+        db.commit()
+        return _serialize_settings(row)
+
+    return cached_user_fetch(
+        current_user.id,
+        ("settings",),
+        "integration_settings",
+        ttl,
+        _load,
+        schema=IntegrationSettingsOut,
+        response=response,
+    )
 
 
 @router.patch("/integrations/settings", response_model=IntegrationSettingsOut)
@@ -111,6 +126,7 @@ def update_integration_settings(
 
     db.commit()
     db.refresh(row)
+    bump_user_namespace(current_user.id, "settings")
     return _serialize_settings(row)
 
 
@@ -228,6 +244,7 @@ def disconnect_gcal(
     row.gcal_sync_token = None
     db.commit()
     db.refresh(row)
+    bump_user_namespace(current_user.id, "settings")
     return _serialize_settings(row)
 
 
@@ -451,16 +468,30 @@ def _serialize_webhook(w: WebhookSubscription) -> WebhookOut:
 
 @router.get("/webhooks", response_model=List[WebhookOut])
 def list_webhooks(
+    response: Response,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    rows = (
-        db.query(WebhookSubscription)
-        .filter(WebhookSubscription.user_id == current_user.id)
-        .order_by(WebhookSubscription.created_at.desc())
-        .all()
+    ttl = get_settings().cache_workspace_ttl_seconds
+
+    def _load():
+        rows = (
+            db.query(WebhookSubscription)
+            .filter(WebhookSubscription.user_id == current_user.id)
+            .order_by(WebhookSubscription.created_at.desc())
+            .all()
+        )
+        return [_serialize_webhook(r) for r in rows]
+
+    return cached_user_fetch(
+        current_user.id,
+        ("settings",),
+        "webhooks",
+        ttl,
+        _load,
+        schema=List[WebhookOut],
+        response=response,
     )
-    return [_serialize_webhook(r) for r in rows]
 
 
 @router.post("/webhooks", response_model=WebhookOut, status_code=status.HTTP_201_CREATED)
@@ -479,6 +510,7 @@ def create_webhook(
     db.add(sub)
     db.commit()
     db.refresh(sub)
+    bump_user_namespace(current_user.id, "settings")
     return _serialize_webhook(sub)
 
 
@@ -508,6 +540,7 @@ def update_webhook(
         sub.is_active = payload.is_active
     db.commit()
     db.refresh(sub)
+    bump_user_namespace(current_user.id, "settings")
     return _serialize_webhook(sub)
 
 
@@ -526,6 +559,7 @@ def delete_webhook(
         raise HTTPException(status_code=404, detail="Webhook not found")
     db.delete(sub)
     db.commit()
+    bump_user_namespace(current_user.id, "settings")
 
 
 @router.get("/webhooks/{webhook_id}/deliveries", response_model=List[WebhookDeliveryOut])

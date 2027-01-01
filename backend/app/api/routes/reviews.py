@@ -12,6 +12,7 @@ from fastapi import (
     Depends,
     HTTPException,
     Query,
+    Response,
     WebSocket,
     WebSocketDisconnect,
     status,
@@ -19,6 +20,7 @@ from fastapi import (
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import get_current_user, resolve_user_season
+from app.core.config import get_settings
 from app.core.security import generate_share_token
 from app.db.session import get_db
 from app.models.enums import BlockState
@@ -34,6 +36,13 @@ from app.schemas.analytics import (
     TelemetrySummaryOut,
     WeeklyReviewOut,
     WeeklyReviewSaveRequest,
+)
+from app.services.cache import (
+    bump_user_namespace,
+    cached_user_fetch,
+    get_cached_share,
+    invalidate_share,
+    set_cached_share,
 )
 from app.services.recurrence import materialize_series_for_week
 from app.services.telemetry import (
@@ -106,29 +115,57 @@ def _serialize_review(review: WeeklyReview) -> WeeklyReviewOut:
 
 @router.get("/telemetry/weekly", response_model=TelemetrySummaryOut)
 def get_weekly_telemetry(
+    response: Response,
     season_id: Optional[uuid.UUID] = Query(default=None),
     week_number: Optional[int] = Query(default=None, ge=1, le=12),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    season = resolve_user_season(db, current_user, season_id)
-    return compute_weekly_telemetry(db, current_user, season, week_number=week_number)
+    ttl = get_settings().cache_workspace_ttl_seconds
+
+    def _load():
+        season = resolve_user_season(db, current_user, season_id)
+        return compute_weekly_telemetry(db, current_user, season, week_number=week_number)
+
+    return cached_user_fetch(
+        current_user.id,
+        ("goals", "planning"),
+        f"telemetry_weekly:{season_id or 'active'}:{week_number or 'cur'}",
+        ttl,
+        _load,
+        schema=TelemetrySummaryOut,
+        response=response,
+    )
 
 
 @router.get("/reviews", response_model=List[WeeklyReviewOut])
 def list_weekly_reviews(
+    response: Response,
     season_id: Optional[uuid.UUID] = Query(default=None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    season = resolve_user_season(db, current_user, season_id)
-    rows = (
-        db.query(WeeklyReview)
-        .filter(WeeklyReview.season_id == season.id)
-        .order_by(WeeklyReview.week_number.desc())
-        .all()
+    ttl = get_settings().cache_workspace_ttl_seconds
+
+    def _load():
+        season = resolve_user_season(db, current_user, season_id)
+        rows = (
+            db.query(WeeklyReview)
+            .filter(WeeklyReview.season_id == season.id)
+            .order_by(WeeklyReview.week_number.desc())
+            .all()
+        )
+        return [_serialize_review(r) for r in rows]
+
+    return cached_user_fetch(
+        current_user.id,
+        ("goals", "planning"),
+        f"reviews:{season_id or 'active'}",
+        ttl,
+        _load,
+        schema=List[WeeklyReviewOut],
+        response=response,
     )
-    return [_serialize_review(r) for r in rows]
 
 
 @router.get("/reviews/{week_number}", response_model=WeeklyReviewOut)
@@ -162,6 +199,7 @@ def get_or_preview_weekly_review(
         )
         db.commit()
         db.refresh(existing)
+        bump_user_namespace(current_user.id, "planning")
         return _serialize_review(existing)
 
     draft = WeeklyReview(
@@ -179,6 +217,7 @@ def get_or_preview_weekly_review(
     db.add(draft)
     db.commit()
     db.refresh(draft)
+    bump_user_namespace(current_user.id, "planning")
     return _serialize_review(draft)
 
 
@@ -279,6 +318,9 @@ def save_or_submit_weekly_review(
 
     db.commit()
     db.refresh(review)
+    bump_user_namespace(current_user.id, "goals", "planning")
+    invalidate_share(season.share_token)
+    invalidate_share(review.share_token)
 
     if payload.submit:
         background_tasks.add_task(
@@ -315,6 +357,7 @@ def toggle_review_share(
     if not review:
         raise HTTPException(status_code=404, detail="WeeklyReview not found")
 
+    old_token = review.share_token
     if enable and (not review.share_token or regenerate):
         review.share_token = generate_share_token()
     elif not enable and regenerate:
@@ -322,28 +365,45 @@ def toggle_review_share(
     review.share_enabled = enable
     db.commit()
     db.refresh(review)
+    bump_user_namespace(current_user.id, "planning")
+    invalidate_share(old_token)
+    invalidate_share(review.share_token)
     return _serialize_review(review)
 
 
 @router.get("/seasons/{season_id}/reactions", response_model=List[BuddyReactionOut])
 def list_season_reactions(
     season_id: uuid.UUID,
+    response: Response,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    season = (
-        db.query(Season)
-        .filter(Season.id == season_id, Season.user_id == current_user.id)
-        .first()
-    )
-    if not season:
-        raise HTTPException(status_code=404, detail="Season not found")
-    return (
-        db.query(BuddyReaction)
-        .filter(BuddyReaction.season_id == season.id)
-        .order_by(BuddyReaction.created_at.desc())
-        .limit(50)
-        .all()
+    ttl = get_settings().cache_workspace_ttl_seconds
+
+    def _load():
+        season = (
+            db.query(Season)
+            .filter(Season.id == season_id, Season.user_id == current_user.id)
+            .first()
+        )
+        if not season:
+            raise HTTPException(status_code=404, detail="Season not found")
+        return (
+            db.query(BuddyReaction)
+            .filter(BuddyReaction.season_id == season.id)
+            .order_by(BuddyReaction.created_at.desc())
+            .limit(50)
+            .all()
+        )
+
+    return cached_user_fetch(
+        current_user.id,
+        ("planning",),
+        f"reactions:{season_id}",
+        ttl,
+        _load,
+        schema=List[BuddyReactionOut],
+        response=response,
     )
 
 
@@ -373,7 +433,12 @@ def _resolve_share_target(db: Session, share_token: str):
 
 
 @router.get("/share/{share_token}", response_model=PublicShareOut)
-def get_public_share(share_token: str, db: Session = Depends(get_db)):
+def get_public_share(share_token: str, response: Response, db: Session = Depends(get_db)):
+    cached = get_cached_share(share_token)
+    if cached is not None:
+        response.headers["X-Cache"] = "HIT"
+        return cached
+
     kind, season, review = _resolve_share_target(db, share_token)
     user = season.user
     total_weeks = get_season_total_weeks(season)
@@ -432,7 +497,7 @@ def get_public_share(share_token: str, db: Session = Depends(get_db)):
         )
 
     owner_first = user.full_name.strip().split()[0] if user.full_name.strip() else "SPARK User"
-    return PublicShareOut(
+    out = PublicShareOut(
         share_kind=kind,
         owner_first_name=owner_first,
         season_title=season.title,
@@ -444,6 +509,8 @@ def get_public_share(share_token: str, db: Session = Depends(get_db)):
         reactions=[BuddyReactionOut.model_validate(r) for r in reactions],
         updated_at=updated_at,
     )
+    response.headers["X-Cache"] = "MISS"
+    return set_cached_share(share_token, out, schema=PublicShareOut)
 
 
 @router.post(
@@ -483,6 +550,8 @@ async def create_buddy_reaction(
     db.add(reaction)
     db.commit()
     db.refresh(reaction)
+    invalidate_share(share_token)
+    bump_user_namespace(season.user_id, "planning")
 
     out = BuddyReactionOut.model_validate(reaction)
     await share_ws_manager.broadcast(
