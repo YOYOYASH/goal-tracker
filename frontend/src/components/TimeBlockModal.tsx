@@ -162,10 +162,10 @@ export function TimeBlockModal({
           <div className="flex items-start justify-between pb-3 border-b border-spark-border">
             <div>
               <Dialog.Title className="font-display text-lg font-semibold text-spark-ink">
-                {block ? "Time Block Details" : "Schedule Implementation Block"}
+                {block ? "Edit Time Block" : "Add Time Block"}
               </Dialog.Title>
               <Dialog.Description className="text-xs text-spark-muted">
-                Capture When, Where, What, and Energy Level (FR-06 & FR-07).
+                Choose when, where, your first small step, and focus level.
               </Dialog.Description>
             </div>
             <Dialog.Close asChild>
@@ -190,20 +190,20 @@ export function TimeBlockModal({
 
             <div className="grid sm:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-spark-ink">Goal or Support Area</label>
+                <label className="text-xs font-semibold text-spark-ink">Goal or Everyday Task</label>
                 <select
                   value={targetKey}
                   onChange={(e) => setTargetKey(e.target.value)}
                   className="w-full rounded-lg border border-spark-border px-3 py-2 text-sm"
                 >
-                  <optgroup label="Season Goals">
+                  <optgroup label="My Goals">
                     {goals.map((g) => (
                       <option key={g.id} value={`goal:${g.id}`}>
                         {g.title}
                       </option>
                     ))}
                   </optgroup>
-                  <optgroup label="Support Areas (Non-Goal Ops)">
+                  <optgroup label="Everyday Tasks">
                     {supportAreas.map((a) => (
                       <option key={a.id} value={`support:${a.id}`}>
                         {a.name}
@@ -214,15 +214,15 @@ export function TimeBlockModal({
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-spark-ink">Energy Tier</label>
+                <label className="text-xs font-semibold text-spark-ink">Focus Level</label>
                 <select
                   value={energy}
                   onChange={(e) => setEnergy(e.target.value as EnergyLevel)}
                   className="w-full rounded-lg border border-spark-border px-3 py-2 text-sm"
                 >
-                  <option value="HIGH">High Energy (Deep Work)</option>
-                  <option value="MEDIUM">Medium Energy (Collaborative)</option>
-                  <option value="LOW">Low Energy (Shallow/Admin)</option>
+                  <option value="HIGH">High Focus (Deep Work)</option>
+                  <option value="MEDIUM">Medium Focus (Meetings / Team)</option>
+                  <option value="LOW">Low Focus (Light / Routine)</option>
                 </select>
               </div>
             </div>
@@ -265,26 +265,26 @@ export function TimeBlockModal({
 
             <div className="space-y-1">
               <label className="text-xs font-semibold text-spark-ink">
-                Where (Physical or Digital Environment)
+                Where will you do this?
               </label>
               <input
                 type="text"
                 value={whereStmt}
                 onChange={(e) => setWhereStmt(e.target.value)}
-                placeholder="e.g. Home desk, phone in another room, notifications off"
+                placeholder="e.g. Study desk, phone in another room, notifications off"
                 className="w-full rounded-lg border border-spark-border px-3 py-2 text-xs"
               />
             </div>
 
             <div className="space-y-1">
               <label className="text-xs font-semibold text-spark-ink">
-                What (Concrete First Action)
+                First small step
               </label>
               <input
                 type="text"
                 value={whatStmt}
                 onChange={(e) => setWhatStmt(e.target.value)}
-                placeholder="e.g. Open test_spark_api.py and write first assertion"
+                placeholder="e.g. Open notes and write the first paragraph"
                 className="w-full rounded-lg border border-spark-border px-3 py-2 text-xs"
               />
             </div>
@@ -330,7 +330,7 @@ export function TimeBlockModal({
                     }}
                     className="inline-flex items-center gap-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 text-spark-caution text-xs font-semibold px-3 py-2"
                   >
-                    <AlertTriangle className="h-3.5 w-3.5" /> Struggling / Skip
+                    <AlertTriangle className="h-3.5 w-3.5" /> Plan B / Skip
                   </button>
                   <button
                     type="button"

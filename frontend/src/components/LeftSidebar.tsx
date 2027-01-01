@@ -123,10 +123,10 @@ export function LeftSidebar({
         <button
           type="button"
           onClick={() => onScheduleTaskQuick(task)}
-          title="Schedule on next open slot"
+          title="Add to next open calendar slot"
           className="opacity-0 group-hover:opacity-100 focus:opacity-100 text-[11px] font-medium text-spark-accent hover:underline shrink-0"
         >
-          Block
+          Schedule
         </button>
       )}
       <button
@@ -142,7 +142,7 @@ export function LeftSidebar({
 
   return (
     <aside
-      aria-label="Strategic Horizon"
+      aria-label="Goals and Tasks"
       className="w-full lg:w-[292px] shrink-0 bg-spark-rail border-r border-spark-border flex flex-col h-full overflow-y-auto"
     >
       {/* Season Header */}
@@ -175,7 +175,7 @@ export function LeftSidebar({
         <div className="px-4 pt-3.5 pb-2.5 flex items-center justify-between">
           <div>
             <h3 className="text-xs font-semibold text-spark-ink">
-              Season goals ({goals.length}/5)
+              My goals ({goals.length}/5)
             </h3>
           </div>
           <button
@@ -191,14 +191,14 @@ export function LeftSidebar({
         {goals.length === 0 ? (
           <div className="mx-4 mb-4 rounded-lg border border-dashed border-spark-border bg-spark-canvas/60 p-4 text-center space-y-2">
             <p className="text-xs text-spark-muted">
-              Pin 3 to 5 approach-framed goals for this 12-week Season.
+              Add 3 to 5 clear goals for this 12-week plan.
             </p>
             <button
               type="button"
               onClick={onOpenGoalWizard}
               className="text-xs font-semibold text-spark-accent hover:underline"
             >
-              Open goal wizard
+              Create your first goal
             </button>
           </div>
         ) : (
@@ -251,7 +251,7 @@ export function LeftSidebar({
                           autoFocus
                           value={newTaskTitle}
                           onChange={(e) => setNewTaskTitle(e.target.value)}
-                          placeholder="Task title (drag onto calendar)"
+                          placeholder="Task name (drag onto calendar)"
                           className="w-full rounded-md border border-spark-border bg-spark-canvas px-2 py-1 text-xs"
                         />
                         <div className="flex items-center gap-1.5">
@@ -271,9 +271,9 @@ export function LeftSidebar({
                             onChange={(e) => setNewTaskEnergy(e.target.value as EnergyLevel)}
                             className="rounded-md border border-spark-border bg-spark-canvas px-1.5 py-1 text-[11px]"
                           >
-                            <option value="HIGH">High</option>
-                            <option value="MEDIUM">Medium</option>
-                            <option value="LOW">Low</option>
+                            <option value="HIGH">High focus</option>
+                            <option value="MEDIUM">Medium focus</option>
+                            <option value="LOW">Low focus</option>
                           </select>
                           <button
                             type="submit"
@@ -310,14 +310,14 @@ export function LeftSidebar({
         )}
       </div>
 
-      {/* Support Areas Accordion */}
+      {/* Everyday Tasks Accordion */}
       <div data-tour="support-section" className="px-4 py-3 space-y-2">
         <button
           type="button"
           onClick={() => setSupportOpen((v) => !v)}
           className="w-full flex items-center justify-between text-xs font-semibold text-spark-muted hover:text-spark-ink py-0.5"
         >
-          <span>Support areas</span>
+          <span>Everyday tasks</span>
           {supportOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
         </button>
 
@@ -355,7 +355,7 @@ export function LeftSidebar({
                         autoFocus
                         value={newTaskTitle}
                         onChange={(e) => setNewTaskTitle(e.target.value)}
-                        placeholder="Operational task..."
+                        placeholder="Add a quick task..."
                         className="w-full rounded-md border border-spark-border bg-spark-canvas px-2 py-1 text-xs"
                       />
                       <div className="flex items-center gap-1.5">

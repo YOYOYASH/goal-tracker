@@ -107,7 +107,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await apiFetch<Season>("/seasons", {
         method: "POST",
         body: JSON.stringify({
-          title: "Season 1 — 12-Week Sprint",
+          title: "My 12-Week Plan",
           start_date: startStr,
           is_active: true,
         }),

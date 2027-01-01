@@ -59,40 +59,40 @@ export function AuthPage() {
 
         <div className="max-w-lg my-10 lg:my-0 space-y-6">
           <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-spark-ink leading-[1.15]">
-            Turn 12-week goals into scheduled calendar reality.
+            Turn 12-week goals into scheduled calendar time.
           </h1>
           <p className="text-sm sm:text-base text-spark-muted leading-relaxed">
-            Pin 3 to 5 approach-framed goals beside your daily schedule, attach WOOP fallback
-            plans for low-energy days, and hold an 80% consistency rhythm without streak guilt.
+            Pick 3 to 5 clear goals, block time for them on your calendar, keep easy Plan B steps
+            for tired days, and build an 80% weekly habit without burnout.
           </p>
 
           {/* Compact tactile calendar preview specimen */}
           <div className="rounded-lg border border-spark-border bg-spark-canvas p-4 space-y-2.5 shadow-sm">
             <div className="flex items-center justify-between text-xs text-spark-muted border-b border-spark-border pb-2">
               <span className="font-medium text-spark-ink">Week 4 of 12</span>
-              <span>87% consistency</span>
+              <span>87% completed</span>
             </div>
             <div className="space-y-1.5 text-xs">
               <div
                 className="rounded-md px-2.5 py-1.5 border-l-[3px] flex items-center justify-between"
                 style={{ borderLeftColor: "#2563EB", backgroundColor: "rgba(37,99,235,0.09)" }}
               >
-                <span className="font-medium text-spark-ink">08:30 — Core Architecture Sprint</span>
-                <span className="text-[11px] text-spark-muted">High</span>
+                <span className="font-medium text-spark-ink">08:30 — Core Project Work</span>
+                <span className="text-[11px] text-spark-muted">High focus</span>
               </div>
               <div
                 className="rounded-md px-2.5 py-1.5 border-l-[3px] flex items-center justify-between"
                 style={{ borderLeftColor: "#0F766E", backgroundColor: "rgba(15,118,110,0.09)" }}
               >
-                <span className="font-medium text-spark-ink">10:30 — 15m WOOP Fallback Outline</span>
-                <span className="text-[11px] text-spark-muted">Recovered</span>
+                <span className="font-medium text-spark-ink">10:30 — 15m Backup Plan</span>
+                <span className="text-[11px] text-spark-muted">Plan B used</span>
               </div>
             </div>
           </div>
         </div>
 
         <p className="text-xs text-spark-muted">
-          Two-way Google Calendar sync · Encrypted credentials · Open JSON & CSV export
+          Two-way Google Calendar sync · Encrypted keys · Export your data anytime
         </p>
       </div>
 
@@ -105,8 +105,8 @@ export function AuthPage() {
             </h2>
             <p className="text-xs text-spark-muted">
               {mode === "login"
-                ? "Continue your active 12-week Season or inspect the Week 4 demo."
-                : "Starts with Season 1 and an interactive workspace tour."}
+                ? "Sign in to your 12-week plan or explore the sample workspace."
+                : "Includes a starter 12-week plan and a quick guided tour."}
             </p>
           </div>
 
@@ -116,7 +116,7 @@ export function AuthPage() {
             disabled={busy}
             className="w-full py-2.5 px-4 rounded-md border border-spark-border bg-spark-rail hover:bg-spark-subtle text-spark-ink font-medium text-sm transition"
           >
-            Explore Demo Season (Week 4 of 12)
+            Try Sample Workspace (Week 4 Demo)
           </button>
 
           <div className="relative flex items-center">

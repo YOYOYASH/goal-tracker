@@ -18,7 +18,7 @@ export function SeasonCreateModal({ open, onOpenChange, onCreated }: SeasonCreat
     "0"
   )}-${String(mon.getDate()).padStart(2, "0")}`;
 
-  const [title, setTitle] = useState("Season 1 — 12-Week Sprint");
+  const [title, setTitle] = useState("12-Week Plan 1");
   const [startDate, setStartDate] = useState(defaultStart);
   const [saving, setSaving] = useState(false);
 
@@ -44,7 +44,7 @@ export function SeasonCreateModal({ open, onOpenChange, onCreated }: SeasonCreat
         <Dialog.Content className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[94vw] max-w-md bg-spark-canvas rounded-2xl border border-spark-border shadow-xl p-6 z-50 space-y-4">
           <div className="flex items-center justify-between border-b border-spark-border pb-3">
             <Dialog.Title className="font-display text-lg font-semibold text-spark-ink">
-              Launch 12-Week Season
+              Start a 12-Week Plan
             </Dialog.Title>
             <Dialog.Close asChild>
               <button type="button" className="p-1 rounded-lg text-spark-muted hover:bg-spark-subtle">
@@ -55,7 +55,7 @@ export function SeasonCreateModal({ open, onOpenChange, onCreated }: SeasonCreat
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-spark-ink">Season Title</label>
+              <label className="text-xs font-semibold text-spark-ink">Plan Name</label>
               <input
                 type="text"
                 required
@@ -66,7 +66,7 @@ export function SeasonCreateModal({ open, onOpenChange, onCreated }: SeasonCreat
             </div>
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-spark-ink">
-                Sprint Start Date (12 weeks auto-computed)
+                Start Date (ends automatically after 12 weeks)
               </label>
               <input
                 type="date"
@@ -81,7 +81,7 @@ export function SeasonCreateModal({ open, onOpenChange, onCreated }: SeasonCreat
               disabled={saving}
               className="w-full rounded-lg bg-spark-accent hover:bg-blue-800 text-white font-semibold py-2.5 text-sm"
             >
-              {saving ? "Creating Season..." : "Start 12-Week Season"}
+              {saving ? "Creating Plan..." : "Start 12-Week Plan"}
             </button>
           </form>
         </Dialog.Content>

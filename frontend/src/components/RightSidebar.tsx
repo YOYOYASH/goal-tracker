@@ -23,10 +23,10 @@ interface RightSidebarProps {
 }
 
 const QUICK_TRIGGERS = [
-  { id: "audit_week", label: "Audit my week" },
+  { id: "audit_week", label: "Review my week" },
   { id: "where_time_went", label: "Where did time go?" },
-  { id: "off_track_goals", label: "Off-track goals" },
-  { id: "friction_diagnostic", label: "Friction summary" },
+  { id: "off_track_goals", label: "Goals behind schedule" },
+  { id: "friction_diagnostic", label: "What slowed me down?" },
 ] as const;
 
 export function RightSidebar({
@@ -74,7 +74,7 @@ export function RightSidebar({
   return (
     <aside
       data-tour="coach-section"
-      aria-label="Reflection and Coaching Engine"
+      aria-label="Weekly Progress and AI Helper"
       className="w-full lg:w-[320px] shrink-0 bg-spark-rail border-l border-spark-border flex flex-col h-full overflow-y-auto"
     >
       {/* Clean hairline segmented header */}
@@ -89,7 +89,7 @@ export function RightSidebar({
           }`}
         >
           <Activity className="h-3.5 w-3.5" />
-          Telemetry
+          Progress
         </button>
         <button
           type="button"
@@ -101,20 +101,20 @@ export function RightSidebar({
           }`}
         >
           <Bot className="h-3.5 w-3.5" />
-          AI Coach
+          AI Helper
         </button>
       </div>
 
       {tab === "telemetry" ? (
         <div className="flex flex-col flex-1 divide-y divide-spark-border">
-          {/* Flush Consistency Readout */}
+          {/* Flush Completion Readout */}
           <div className="p-4 space-y-3">
             <div className="flex items-center justify-between text-xs">
               <span className="font-medium text-spark-muted">
-                Week {telemetry?.week_number ?? 1} consistency
+                Week {telemetry?.week_number ?? 1} completion
               </span>
               <span className={healthy ? "font-semibold text-spark-healthy" : "font-semibold text-spark-caution"}>
-                80% target
+                Goal: 80%
               </span>
             </div>
 
@@ -124,7 +124,7 @@ export function RightSidebar({
               </span>
               <span className="text-xs text-spark-muted">
                 {(telemetry?.completed_blocks ?? 0) + (telemetry?.fallback_completed_blocks ?? 0)} of{" "}
-                {telemetry?.actioned_or_elapsed_blocks ?? 0} blocks
+                {telemetry?.actioned_or_elapsed_blocks ?? 0} sessions
               </span>
             </div>
 
@@ -139,7 +139,7 @@ export function RightSidebar({
               <div
                 className="absolute top-0 bottom-0 w-px bg-spark-ink/60"
                 style={{ left: "80%" }}
-                title="80% sustainable target"
+                title="80% sustainable goal"
               />
             </div>
 
@@ -148,7 +148,7 @@ export function RightSidebar({
                 <div className="text-sm font-semibold text-spark-ink">
                   {telemetry?.fallback_completed_blocks ?? 0}
                 </div>
-                <div className="text-[11px] text-spark-muted">Fallbacks</div>
+                <div className="text-[11px] text-spark-muted">Plan B used</div>
               </div>
               <div className="px-2">
                 <div className="text-sm font-semibold text-spark-ink">
@@ -160,17 +160,17 @@ export function RightSidebar({
                 <div className="text-sm font-semibold text-spark-ink">
                   {telemetry?.support_area_hours ?? 0}h
                 </div>
-                <div className="text-[11px] text-spark-muted">Support</div>
+                <div className="text-[11px] text-spark-muted">Everyday</div>
               </div>
             </div>
           </div>
 
-          {/* Deterministic Hours-per-Goal Bar Chart */}
+          {/* Hours-per-Goal Bar Chart */}
           <div className="p-4 space-y-3">
             <h3 className="text-xs font-semibold text-spark-ink">Hours per goal</h3>
 
             {!telemetry || telemetry.goals.length === 0 ? (
-              <p className="text-xs text-spark-muted">Add Season Goals to inspect allocation.</p>
+              <p className="text-xs text-spark-muted">Add goals to see your weekly hours here.</p>
             ) : (
               <div className="space-y-3.5">
                 {telemetry.goals.map((g) => {
@@ -229,7 +229,7 @@ export function RightSidebar({
             <div className="p-4 space-y-2.5">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-spark-ink">
                 <Heart className="h-3.5 w-3.5 text-spark-friction" />
-                Buddy reactions
+                Notes from friends
               </div>
               <div className="space-y-2 max-h-40 overflow-y-auto">
                 {reactions.slice(0, 5).map((r) => (
@@ -251,7 +251,7 @@ export function RightSidebar({
               onClick={onOpenSundayReview}
               className="w-full rounded-md bg-spark-ink hover:opacity-90 text-spark-canvas text-xs font-medium py-2.5 px-4 transition"
             >
-              Start Sunday review (Week {telemetry?.week_number ?? 1})
+              Start weekly review (Week {telemetry?.week_number ?? 1})
             </button>
           </div>
         </div>
@@ -260,8 +260,8 @@ export function RightSidebar({
           <div className="border-l-2 border-spark-accent pl-2.5 py-0.5 flex items-start gap-2 text-xs text-spark-muted">
             <ShieldCheck className="h-4 w-4 text-spark-accent shrink-0 mt-0.5" />
             <span>
-              <strong className="text-spark-ink">Read-only mode:</strong> inspects telemetry and
-              suggests adjustments without editing your calendar.
+              <strong className="text-spark-ink">Read-only helper:</strong> reviews your week and
+              suggests improvements without editing your calendar.
             </span>
           </div>
 
@@ -285,13 +285,13 @@ export function RightSidebar({
             {coachLoading ? (
               <div className="flex items-center gap-2 text-xs text-spark-muted py-6 justify-center">
                 <Sparkles className="h-4 w-4 animate-spin text-spark-accent" />
-                Auditing calendar telemetry...
+                Reviewing your schedule...
               </div>
             ) : coachResult ? (
               <>
                 <div className="flex items-center justify-between text-[11px] text-spark-muted">
                   <span className="font-medium text-spark-accent">
-                    {coachResult.mode === "llm" ? "LLM + Telemetry" : "Deterministic Audit"}
+                    {coachResult.mode === "llm" ? "AI Summary" : "Weekly Summary"}
                   </span>
                   <button
                     type="button"
@@ -299,7 +299,7 @@ export function RightSidebar({
                     className="inline-flex items-center gap-1 hover:text-spark-ink"
                   >
                     {showTools ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-                    {coachResult.tool_calls.length} tools
+                    {coachResult.tool_calls.length} checks
                   </button>
                 </div>
 
@@ -320,8 +320,8 @@ export function RightSidebar({
               </>
             ) : (
               <div className="text-xs text-spark-muted py-4 leading-relaxed">
-                Select an audit trigger above or ask a question to compare planned intentions
-                against logged hours.
+                Pick a quick question above or ask anything to compare your planned sessions with
+                what you actually got done.
               </div>
             )}
           </div>
@@ -331,13 +331,13 @@ export function RightSidebar({
               type="text"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Ask about your time & goals..."
+              placeholder="Ask about your schedule & goals..."
               className="flex-1 rounded-md border border-spark-border bg-spark-canvas px-3 py-2 text-xs focus:border-spark-accent focus:outline-none"
             />
             <button
               type="submit"
               disabled={coachLoading || !prompt.trim()}
-              aria-label="Send to AI Coach"
+              aria-label="Send to AI Helper"
               className="rounded-md bg-spark-ink hover:opacity-90 disabled:opacity-40 text-spark-canvas p-2"
             >
               <Send className="h-4 w-4" />

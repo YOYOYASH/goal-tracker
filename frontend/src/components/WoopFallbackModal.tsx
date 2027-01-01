@@ -12,12 +12,12 @@ interface WoopFallbackModalProps {
 }
 
 const SKIP_REASONS: Array<{ value: SkipReason; label: string }> = [
-  { value: "LOW_ENERGY", label: "Low Energy / Fatigue" },
-  { value: "OVERRUN", label: "Previous Meeting Overrun" },
-  { value: "DISTRACTION", label: "Distraction / Context Switch" },
-  { value: "EXTERNAL_INTERRUPTION", label: "External Interruption" },
-  { value: "SCOPE_CREEP", label: "Task Felt Too Big (Scope Creep)" },
-  { value: "OTHER", label: "Other Friction" },
+  { value: "LOW_ENERGY", label: "Tired / Low Energy" },
+  { value: "OVERRUN", label: "Previous task or meeting ran late" },
+  { value: "DISTRACTION", label: "Got distracted" },
+  { value: "EXTERNAL_INTERRUPTION", label: "Someone or something interrupted" },
+  { value: "SCOPE_CREEP", label: "Task felt too big to start" },
+  { value: "OTHER", label: "Other reason" },
 ];
 
 export function WoopFallbackModal({
@@ -99,10 +99,10 @@ export function WoopFallbackModal({
           <div className="flex items-start justify-between border-b border-spark-border pb-3">
             <div>
               <Dialog.Title className="font-display text-lg font-semibold text-spark-ink">
-                WOOP Dynamic Roadblock Recovery
+                Need a Backup Plan?
               </Dialog.Title>
               <Dialog.Description className="text-xs text-spark-muted mt-0.5">
-                {block?.title} — Shrink friction to preserve your 80% consistency rhythm.
+                {block?.title} — Switch to an easier step or move it to stay on track.
               </Dialog.Description>
             </div>
             <Dialog.Close asChild>
@@ -113,7 +113,7 @@ export function WoopFallbackModal({
           </div>
 
           <div className="space-y-2">
-            <label className="text-xs font-semibold text-spark-ink">What friction occurred?</label>
+            <label className="text-xs font-semibold text-spark-ink">What got in the way?</label>
             <select
               value={skipReason}
               onChange={(e) => setSkipReason(e.target.value as SkipReason)}
@@ -132,7 +132,7 @@ export function WoopFallbackModal({
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-spark-caution">
                   <Zap className="h-4 w-4" />
-                  Saved If-Then Contingency ({activeRb.fallback_duration_mins}m)
+                  Saved Backup Plan ({activeRb.fallback_duration_mins}m)
                 </span>
                 {roadblocks.length > 1 && (
                   <select
@@ -150,10 +150,10 @@ export function WoopFallbackModal({
               </div>
               <div className="text-xs text-spark-ink space-y-1">
                 <p>
-                  <strong>IF:</strong> {activeRb.obstacle_trigger}
+                  <strong>When:</strong> {activeRb.obstacle_trigger}
                 </p>
                 <p>
-                  <strong>THEN:</strong> {activeRb.fallback_action}
+                  <strong>Do instead:</strong> {activeRb.fallback_action}
                 </p>
               </div>
               <button
@@ -162,13 +162,12 @@ export function WoopFallbackModal({
                 onClick={() => executeAction("USE_FALLBACK")}
                 className="w-full rounded-lg bg-spark-caution hover:bg-amber-800 text-white text-sm font-semibold py-2 px-4 transition"
               >
-                Use {activeRb.fallback_duration_mins}-Minute Fallback Action
+                Switch to {activeRb.fallback_duration_mins}-Minute Backup Plan
               </button>
             </div>
           ) : (
             <div className="rounded-xl border border-spark-border bg-spark-subtle p-3 text-xs text-spark-muted">
-              No WOOP fallback attached (Support Area or unassigned block). You can reschedule or log
-              the skip reason below.
+              No backup plan saved for this item. You can move it to another time or skip it below.
             </div>
           )}
 
@@ -176,7 +175,7 @@ export function WoopFallbackModal({
           <div className="rounded-xl border border-spark-border p-3 space-y-2">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-spark-ink">
               <CalendarClock className="h-4 w-4 text-spark-accent" />
-              Reschedule to Open Buffer
+              Move to another time
             </div>
             <div className="flex items-center gap-2">
               <input
@@ -211,7 +210,7 @@ export function WoopFallbackModal({
               type="text"
               value={skipNotes}
               onChange={(e) => setSkipNotes(e.target.value)}
-              placeholder="Optional friction note for Sunday Review..."
+              placeholder="Optional note about what got in the way..."
               className="w-full rounded-lg border border-spark-border px-3 py-1.5 text-xs"
             />
             <button
@@ -221,7 +220,7 @@ export function WoopFallbackModal({
               className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-950/80 text-spark-friction text-xs font-semibold py-2"
             >
               <ShieldAlert className="h-3.5 w-3.5" />
-              Confirm Skip & Log Root Cause
+              Skip This Block
             </button>
           </div>
         </Dialog.Content>

@@ -14,45 +14,45 @@ export const WORKSPACE_TOUR_STEPS: TourStep[] = [
   {
     id: "goals",
     selector: '[data-tour="goals-section"]',
-    title: "1. Pin 3 to 5 Season Goals",
+    title: "1. Set 3 to 5 Main Goals",
     description:
-      "Anchor your 12-week sprint with positive, approach-framed goals and WOOP fallback plans. Click 'Add Goal' to run the SPARK Wizard.",
+      "Focus your 12-week plan on 3 to 5 clear goals, each with a small backup step for busy days. Click 'Add goal' to create one.",
     mobileTab: "goals",
     preferredPlacement: "right",
   },
   {
     id: "support",
     selector: '[data-tour="support-section"]',
-    title: "2. Support Areas & Task Backlog",
+    title: "2. Everyday Tasks & To-Dos",
     description:
-      "Keep Inbox, Admin, and maintenance isolated here so routine work never distorts goal metrics. Drag any task onto the calendar grid.",
+      "Keep errands, admin, and routine chores here so they stay separate from your goal progress. Drag any task right onto your calendar.",
     mobileTab: "goals",
     preferredPlacement: "right",
   },
   {
     id: "calendar",
     selector: '[data-tour="calendar-section"]',
-    title: "3. 15-Minute Time-Blocking Grid",
+    title: "3. Plan Your Day in Time Blocks",
     description:
-      "Click and drag on empty slots to schedule blocks, resize in 15-minute increments, or click 'WOOP' if low energy hits to use your fallback action.",
+      "Click and drag on any empty space to block time, drag edges to resize, or click 'Plan B' when tired to switch to an easier backup step.",
     mobileTab: "calendar",
     preferredPlacement: "left",
   },
   {
     id: "coach",
     selector: '[data-tour="coach-section"]',
-    title: "4. Consistency Score & Read-Only AI Coach",
+    title: "4. Weekly Progress & AI Helper",
     description:
-      "Track your 80% sustainable Consistency Score and Planned-vs-Done hours, or ask the read-only AI Coach to audit your week.",
+      "See your weekly completion score (aiming for 80%) and planned vs. done hours, or ask the read-only AI Helper for tips.",
     mobileTab: "coach",
     preferredPlacement: "left",
   },
   {
     id: "review",
     selector: '[data-tour="review-section"]',
-    title: "5. Sunday Review, Buddy Link & Theme",
+    title: "5. Weekly Review & Share Link",
     description:
-      "Close each week with the 5-step Sunday Review, copy an unauthenticated Buddy Accountability link, or toggle light/dark mode anytime.",
+      "Wrap up each week with a quick 5-step review, or copy a private link to share your goal progress with a friend.",
     mobileTab: "calendar",
     preferredPlacement: "bottom",
   },
