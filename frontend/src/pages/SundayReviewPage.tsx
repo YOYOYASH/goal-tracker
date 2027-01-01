@@ -148,21 +148,21 @@ export function SundayReviewPage() {
       <main className="max-w-3xl mx-auto p-6 sm:p-10 space-y-6">
         <div className="space-y-1">
           <h1 className="font-display text-3xl font-semibold text-spark-ink">
-            Guided Sunday Review — Week {weekNum}
+            Weekly Review — Week {weekNum}
           </h1>
           <p className="text-sm text-spark-muted">
-            Close the weekly execution loop across 5 calm steps and prepare your upcoming sprint.
+            Look back at your week in 5 simple steps and get ready for next week.
           </p>
         </div>
 
         {/* 5-step progress tabs */}
         <div className="grid grid-cols-5 gap-2">
           {[
-            "1. Goal Health",
-            "2. Friction",
-            "3. Schedule Audit",
-            "4. Adjustments",
-            "5. Cleanse & Share",
+            "1. Goal Check-in",
+            "2. Obstacles",
+            "3. Planned vs. Done",
+            "4. Next Week",
+            "5. Clean Up & Share",
           ].map((label, idx) => {
             const n = (idx + 1) as 1 | 2 | 3 | 4 | 5;
             return (
@@ -185,9 +185,9 @@ export function SundayReviewPage() {
         <div className="bg-spark-canvas rounded-2xl border border-spark-border p-6 space-y-5">
           {step === 1 && (
             <div className="space-y-4">
-              <h2 className="text-lg font-bold text-spark-ink">Step 1: Goal Health Audit</h2>
+              <h2 className="text-lg font-bold text-spark-ink">Step 1: Goal Check-in</h2>
               <p className="text-xs text-spark-muted">
-                Assign Green (On Track), Amber (At Risk), or Red (Off Track) status to each Season Goal.
+                Mark whether each goal feels On Track, At Risk, or Off Track this week.
               </p>
               <div className="space-y-3">
                 {goalsQuery.data?.map((g) => {
@@ -211,9 +211,9 @@ export function SundayReviewPage() {
                       <div className="inline-flex rounded-lg border border-spark-border p-0.5 bg-spark-rail">
                         {(
                           [
-                            { id: "ON_TRACK", label: "Green", cls: "bg-spark-healthy text-white" },
-                            { id: "AT_RISK", label: "Yellow", cls: "bg-spark-caution text-white" },
-                            { id: "OFF_TRACK", label: "Red", cls: "bg-spark-friction text-white" },
+                            { id: "ON_TRACK", label: "On Track", cls: "bg-spark-healthy text-white" },
+                            { id: "AT_RISK", label: "At Risk", cls: "bg-spark-caution text-white" },
+                            { id: "OFF_TRACK", label: "Off Track", cls: "bg-spark-friction text-white" },
                           ] as const
                         ).map((opt) => (
                           <button
@@ -240,7 +240,7 @@ export function SundayReviewPage() {
                   onClick={() => setStep(2)}
                   className="rounded-lg bg-spark-accent text-white text-sm font-semibold px-4 py-2"
                 >
-                  Next: Friction Diagnostic
+                  Next: What Slowed You Down
                 </button>
               </div>
             </div>
@@ -249,20 +249,20 @@ export function SundayReviewPage() {
           {step === 2 && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold text-spark-ink">Step 2: Friction Diagnostic</h2>
+                <h2 className="text-lg font-bold text-spark-ink">Step 2: What Slowed You Down</h2>
                 <button
                   type="button"
                   onClick={draftFrictionWithAi}
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-spark-accent hover:underline"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
-                  Generate AI Friction Summary
+                  Summarize with AI
                 </button>
               </div>
 
               <div className="grid sm:grid-cols-3 gap-3">
                 <div className="rounded-xl bg-slate-50 p-3.5">
-                  <div className="text-xs text-spark-muted">Consistency Score</div>
+                  <div className="text-xs text-spark-muted">Completion Rate</div>
                   <div className="text-2xl font-bold text-spark-ink mt-0.5">
                     {telemetry?.consistency_score ?? 0}%
                   </div>
@@ -274,7 +274,7 @@ export function SundayReviewPage() {
                   </div>
                 </div>
                 <div className="rounded-xl bg-slate-50 p-3.5">
-                  <div className="text-xs text-spark-muted">WOOP Fallback Activation</div>
+                  <div className="text-xs text-spark-muted">Plan B Used</div>
                   <div className="text-2xl font-bold text-spark-healthy mt-0.5">
                     {telemetry?.fallback_activation_rate ?? 0}%
                   </div>
@@ -283,7 +283,7 @@ export function SundayReviewPage() {
 
               {telemetry && telemetry.skip_breakdown.length > 0 ? (
                 <div className="space-y-2">
-                  <div className="text-xs font-bold text-spark-ink">Skip Root Causes</div>
+                  <div className="text-xs font-bold text-spark-ink">Why Blocks Were Skipped</div>
                   {telemetry.skip_breakdown.map((item) => (
                     <div key={item.reason} className="space-y-1 text-xs">
                       <div className="flex justify-between">
@@ -322,7 +322,7 @@ export function SundayReviewPage() {
                   onClick={() => setStep(3)}
                   className="rounded-lg bg-spark-accent text-white text-sm font-semibold px-4 py-2"
                 >
-                  Next: Schedule Audit
+                  Next: Planned vs. Done
                 </button>
               </div>
             </div>
@@ -331,7 +331,7 @@ export function SundayReviewPage() {
           {step === 3 && (
             <div className="space-y-4">
               <h2 className="text-lg font-bold text-spark-ink">
-                Step 3: Schedule Audit (Planned vs Logged Hours)
+                Step 3: Planned vs. Completed Hours
               </h2>
               <div className="space-y-3">
                 {telemetry?.goals.map((g) => {
@@ -351,7 +351,7 @@ export function SundayReviewPage() {
                 })}
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 flex items-center justify-between text-xs">
                   <span className="font-semibold text-spark-muted">
-                    Support Areas (Isolated from Consistency)
+                    Everyday Tasks (counted separately from goals)
                   </span>
                   <span className="font-bold text-spark-ink">
                     {telemetry?.support_area_hours ?? 0}h logged
@@ -360,7 +360,7 @@ export function SundayReviewPage() {
               </div>
 
               <div className="space-y-2 pt-2">
-                <div className="text-xs font-bold text-spark-ink">Energy Alignment</div>
+                <div className="text-xs font-bold text-spark-ink">Focus Level Breakdown</div>
                 <div className="grid grid-cols-3 gap-2 text-xs">
                   {telemetry?.energy_distribution.map((e) => (
                     <div key={e.energy_level} className="rounded-lg border border-spark-border p-3">
@@ -386,7 +386,7 @@ export function SundayReviewPage() {
                   onClick={() => setStep(4)}
                   className="rounded-lg bg-spark-accent text-white text-sm font-semibold px-4 py-2"
                 >
-                  Next: Forward Adjustments
+                  Next: Next Week Plan
                 </button>
               </div>
             </div>
@@ -394,22 +394,22 @@ export function SundayReviewPage() {
 
           {step === 4 && (
             <div className="space-y-4">
-              <h2 className="text-lg font-bold text-spark-ink">Step 4: Forward Adjustments</h2>
+              <h2 className="text-lg font-bold text-spark-ink">Step 4: Plan Next Week</h2>
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-spark-ink">
-                  What created friction this week?
+                  What got in your way this week?
                 </label>
                 <textarea
                   rows={3}
                   value={frictionSummary}
                   onChange={(e) => setFrictionSummary(e.target.value)}
-                  placeholder="Note recurring distractions, overruns, or low-energy blocks..."
+                  placeholder="Note distractions, tasks running long, or tired days..."
                   className="w-full rounded-lg border border-spark-border px-3 py-2 text-sm"
                 />
               </div>
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-spark-ink">
-                  One concrete process improvement for Week {Math.min(12, weekNum + 1)}
+                  One change to make Week {Math.min(12, weekNum + 1)} easier
                 </label>
                 <textarea
                   rows={3}
@@ -432,7 +432,7 @@ export function SundayReviewPage() {
                   onClick={() => setStep(5)}
                   className="rounded-lg bg-spark-accent text-white text-sm font-semibold px-4 py-2"
                 >
-                  Next: Calendar Cleanse
+                  Next: Clean Up & Share
                 </button>
               </div>
             </div>
@@ -441,7 +441,7 @@ export function SundayReviewPage() {
           {step === 5 && (
             <div className="space-y-4">
               <h2 className="text-lg font-bold text-spark-ink">
-                Step 5: Calendar Cleanse & Accountability Snapshot
+                Step 5: Clean Up Calendar & Share
               </h2>
 
               <label className="flex items-start gap-2.5 rounded-xl border border-spark-border p-3.5 text-sm cursor-pointer">
@@ -452,10 +452,10 @@ export function SundayReviewPage() {
                   className="mt-1"
                 />
                 <div>
-                  <div className="font-semibold text-spark-ink">Clear stale & orphan blocks</div>
+                  <div className="font-semibold text-spark-ink">Clear unfinished past blocks</div>
                   <div className="text-xs text-spark-muted">
-                    Remove uncompleted past planned blocks from Week {weekNum} while preserving
-                    completed and skipped logs.
+                    Remove uncompleted blocks from Week {weekNum} while keeping your completed and
+                    skipped history.
                   </div>
                 </div>
               </label>
@@ -469,10 +469,10 @@ export function SundayReviewPage() {
                 />
                 <div>
                   <div className="font-semibold text-spark-ink">
-                    Pre-populate recurring blocks for Week {Math.min(12, weekNum + 1)}
+                    Add weekly routines for Week {Math.min(12, weekNum + 1)}
                   </div>
                   <div className="text-xs text-spark-muted">
-                    Materialize your active recurring implementation intentions into next week.
+                    Automatically schedule your saved weekly routines onto next week&apos;s calendar.
                   </div>
                 </div>
               </label>
@@ -481,7 +481,7 @@ export function SundayReviewPage() {
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-2.5">
                   <div className="flex items-center gap-2 text-sm font-bold text-spark-healthy">
                     <CheckCircle2 className="h-4 w-4" />
-                    Week {weekNum} Sunday Review Submitted ({submittedReview.consistency_score}% Consistency)
+                    Week {weekNum} Review Saved ({submittedReview.consistency_score}% Completed)
                   </div>
                   {submittedReview.share_token && (
                     <div className="flex items-center gap-2">
@@ -502,7 +502,7 @@ export function SundayReviewPage() {
                         className="inline-flex items-center gap-1 rounded-lg bg-spark-healthy text-white text-xs font-semibold px-3 py-1.5"
                       >
                         <Copy className="h-3.5 w-3.5" />
-                        {copied ? "Copied" : "Copy Buddy Link"}
+                        {copied ? "Copied" : "Copy Share Link"}
                       </button>
                     </div>
                   )}

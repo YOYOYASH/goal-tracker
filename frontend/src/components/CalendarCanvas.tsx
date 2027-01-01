@@ -334,7 +334,7 @@ export function CalendarCanvas({
             className="inline-flex items-center gap-1.5 rounded-lg border border-spark-border hover:bg-spark-subtle px-2.5 py-1.5 text-xs font-semibold text-spark-ink"
           >
             <Repeat className="h-3.5 w-3.5 text-spark-muted" />
-            <span className="hidden sm:inline">Recurring</span>
+            <span className="hidden sm:inline">Routines</span>
           </button>
 
           <button
@@ -343,7 +343,7 @@ export function CalendarCanvas({
             className="inline-flex items-center gap-1 rounded-md bg-spark-ink hover:opacity-90 px-3 py-1.5 text-xs font-medium text-spark-canvas"
           >
             <Plus className="h-3.5 w-3.5" />
-            Time block
+            Add block
           </button>
         </div>
       </div>
@@ -666,10 +666,10 @@ export function CalendarCanvas({
                               <button
                                 type="button"
                                 onClick={() => onStrugglingBlock(block)}
-                                title="Struggling / Skip & WOOP Fallback (S)"
+                                title="Need a backup plan or skip? (S)"
                                 className="h-5 px-1.5 rounded bg-spark-canvas border border-amber-400 text-spark-caution hover:bg-amber-50 dark:hover:bg-amber-950/60 text-[10px] font-bold"
                               >
-                                WOOP
+                                Plan B
                               </button>
                             </div>
                           )}

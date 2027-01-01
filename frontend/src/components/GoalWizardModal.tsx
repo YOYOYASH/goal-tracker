@@ -130,15 +130,15 @@ export function GoalWizardModal({
           <div className="flex items-start justify-between gap-4 pb-4 border-b border-spark-border">
             <div>
               <Dialog.Title className="font-display text-xl font-semibold text-spark-ink">
-                SPARK Goal Builder
+                Create a Goal
               </Dialog.Title>
               <Dialog.Description className="text-xs text-spark-muted mt-0.5">
                 Step {step} of 3 —{" "}
                 {step === 1
-                  ? "Specific & Positive Approach Framing (S + P)"
+                  ? "What you want to achieve"
                   : step === 2
-                  ? "Allocate Weekly Cadence & Visual Anchor (A)"
-                  : "Crystal-Ball Roadblocks & WOOP Fallback (R)"}
+                  ? "Weekly schedule & color"
+                  : "Backup plan for tough days"}
               </Dialog.Description>
             </div>
             <Dialog.Close asChild>
@@ -180,7 +180,7 @@ export function GoalWizardModal({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="block text-sm font-semibold text-spark-ink">
-                    Approach-Oriented Outcome Statement
+                    Positive Goal Statement
                   </label>
                   <button
                     type="button"
@@ -189,7 +189,7 @@ export function GoalWizardModal({
                     className="inline-flex items-center gap-1 text-xs font-semibold text-spark-accent hover:underline"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
-                    {checkingFraming ? "Checking..." : "Check Approach Framing"}
+                    {checkingFraming ? "Checking..." : "Check wording"}
                   </button>
                 </div>
                 <textarea
@@ -197,7 +197,7 @@ export function GoalWizardModal({
                   value={approachStatement}
                   onChange={(e) => setApproachStatement(e.target.value)}
                   onBlur={() => checkFraming(approachStatement)}
-                  placeholder="Describe what you will actively do (avoid words like 'quit', 'stop', 'avoid')."
+                  placeholder="Describe what you will actively do (e.g. 'Cook 4 healthy dinners' instead of 'Stop eating junk food')."
                   className="w-full rounded-lg border border-spark-border px-3 py-2 text-sm"
                 />
               </div>
@@ -212,14 +212,14 @@ export function GoalWizardModal({
                 >
                   <div className="font-semibold text-spark-ink">
                     {framing.is_avoidance
-                      ? `Avoidance phrasing detected (${framing.matched_terms.join(", ")})`
-                      : "Strong approach-oriented phrasing"}
+                      ? `Tip: try phrasing as an action instead of avoiding (${framing.matched_terms.join(", ")})`
+                      : "Great! Clear, positive goal wording"}
                   </div>
                   <p className="text-spark-muted">{framing.rationale}</p>
                   {framing.suggestions.length > 0 && (
                     <div className="space-y-1.5 pt-1">
                       <div className="font-semibold text-spark-ink">
-                        Click a positive rewrite to apply:
+                        Click a suggestion to use it:
                       </div>
                       {framing.suggestions.map((sug, i) => (
                         <button
@@ -246,7 +246,7 @@ export function GoalWizardModal({
                   onClick={() => setStep(2)}
                   className="rounded-lg bg-spark-accent hover:bg-blue-800 disabled:opacity-50 text-white font-semibold text-sm px-4 py-2"
                 >
-                  Next: Cadence & Color
+                  Next: Schedule & Color
                 </button>
               </div>
             </div>
@@ -257,7 +257,7 @@ export function GoalWizardModal({
               <div className="grid sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="block text-sm font-semibold text-spark-ink">
-                    Weekly Target Blocks
+                    Sessions Per Week
                   </label>
                   <input
                     type="number"
@@ -270,7 +270,7 @@ export function GoalWizardModal({
                 </div>
                 <div className="space-y-1.5">
                   <label className="block text-sm font-semibold text-spark-ink">
-                    Default Block Duration
+                    Usual Session Length
                   </label>
                   <select
                     value={blockDuration}
@@ -288,7 +288,7 @@ export function GoalWizardModal({
 
               <div className="space-y-1.5">
                 <label className="block text-sm font-semibold text-spark-ink">
-                  Finish Line Date (Default: Season End)
+                  Target Completion Date (Defaults to Plan End)
                 </label>
                 <input
                   type="date"
@@ -350,7 +350,7 @@ export function GoalWizardModal({
                   onClick={() => setStep(3)}
                   className="rounded-lg bg-spark-accent hover:bg-blue-800 text-white font-semibold text-sm px-4 py-2"
                 >
-                  Next: WOOP Roadblocks
+                  Next: Backup Plan
                 </button>
               </div>
             </div>
@@ -359,28 +359,28 @@ export function GoalWizardModal({
           {step === 3 && (
             <div className="space-y-4">
               <div className="rounded-lg bg-spark-subtle border border-spark-border p-3 text-xs text-spark-muted">
-                <strong>Crystal-Ball Exercise:</strong> Imagine this goal slips in Week 5. What
-                specific obstacle caused it, and what 15-minute fallback action keeps momentum alive?
+                <strong>Plan Ahead:</strong> Think of what usually derails this goal on busy days,
+                and pick a quick 15-minute backup step so you can keep going.
               </div>
 
               <div className="grid sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-spark-ink">Wish (Optional)</label>
+                  <label className="text-xs font-semibold text-spark-ink">Why it matters (Optional)</label>
                   <input
                     type="text"
                     value={wish}
                     onChange={(e) => setWish(e.target.value)}
-                    placeholder="What do you genuinely wish to achieve?"
+                    placeholder="What makes this goal important to you?"
                     className="w-full rounded-lg border border-spark-border px-3 py-2 text-xs"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-spark-ink">Outcome (Optional)</label>
+                  <label className="text-xs font-semibold text-spark-ink">Ideal outcome (Optional)</label>
                   <input
                     type="text"
                     value={outcome}
                     onChange={(e) => setOutcome(e.target.value)}
-                    placeholder="How will life feel once achieved?"
+                    placeholder="How will life feel once you succeed?"
                     className="w-full rounded-lg border border-spark-border px-3 py-2 text-xs"
                   />
                 </div>
@@ -388,33 +388,33 @@ export function GoalWizardModal({
 
               <div className="space-y-1.5">
                 <label className="block text-sm font-semibold text-spark-ink">
-                  IF Obstacle Trigger (Mandatory)
+                  What usually gets in your way? (Required)
                 </label>
                 <input
                   type="text"
                   value={obstacle}
                   onChange={(e) => setObstacle(e.target.value)}
-                  placeholder="e.g. Exhausted after late afternoon meetings"
+                  placeholder="e.g. Too tired after late afternoon meetings"
                   className="w-full rounded-lg border border-spark-border px-3 py-2 text-sm"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-sm font-semibold text-spark-ink">
-                  THEN Fallback Action (Mandatory)
+                  What small backup step will you do instead? (Required)
                 </label>
                 <input
                   type="text"
                   value={fallbackAction}
                   onChange={(e) => setFallbackAction(e.target.value)}
-                  placeholder="e.g. Complete a 15-minute light outline or single warm-up drill"
+                  placeholder="e.g. Write a quick 15-minute outline or do one short warm-up"
                   className="w-full rounded-lg border border-spark-border px-3 py-2 text-sm"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-spark-ink">Fallback Duration</label>
+                  <label className="text-xs font-semibold text-spark-ink">Backup Step Length</label>
                   <select
                     value={fallbackDuration}
                     onChange={(e) => setFallbackDuration(Number(e.target.value))}
@@ -426,7 +426,7 @@ export function GoalWizardModal({
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-spark-ink">Friction Category</label>
+                  <label className="text-xs font-semibold text-spark-ink">Common Obstacle Type</label>
                   <select
                     value={triggerCategory}
                     onChange={(e) => setTriggerCategory(e.target.value as SkipReason)}
@@ -446,7 +446,7 @@ export function GoalWizardModal({
                 <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 space-y-2 text-xs">
                   <div className="flex items-center gap-1.5 font-bold text-spark-caution">
                     <AlertCircle className="h-4 w-4" />
-                    Focus Advisory (3–5 Goal Cap)
+                    Tip: Stick to 3–5 Goals for Focus
                   </div>
                   <p className="text-spark-ink">{softLimitPrompt}</p>
                   <button
@@ -455,7 +455,7 @@ export function GoalWizardModal({
                     onClick={() => submitGoal(true)}
                     className="rounded-lg bg-spark-caution text-white font-semibold px-3 py-1.5"
                   >
-                    Confirm & Add 6th Goal Anyway
+                    Add Goal Anyway
                   </button>
                 </div>
               )}
@@ -480,7 +480,7 @@ export function GoalWizardModal({
                   onClick={() => submitGoal(false)}
                   className="rounded-lg bg-spark-accent hover:bg-blue-800 disabled:opacity-50 text-white font-semibold text-sm px-4 py-2"
                 >
-                  {saving ? "Saving Goal..." : "Pin Goal to Season"}
+                  {saving ? "Saving Goal..." : "Save Goal"}
                 </button>
               </div>
             </div>

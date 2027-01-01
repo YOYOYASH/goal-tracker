@@ -367,7 +367,7 @@ export function WorkspacePage() {
           body: JSON.stringify({ state: "COMPLETED" }),
         });
         invalidateAll();
-        showToast("Block completed — Consistency Score updated.");
+        showToast("Block completed — weekly score updated.");
       } catch {
         enqueueMutation({
           method: "PATCH",
@@ -392,7 +392,7 @@ export function WorkspacePage() {
     if (token) {
       const url = `${window.location.origin}/share/${token}`;
       await navigator.clipboard.writeText(url);
-      showToast("Accountability share link copied to clipboard.");
+      showToast("Share link copied to clipboard.");
     }
   };
 
@@ -409,7 +409,7 @@ export function WorkspacePage() {
       void qc.invalidateQueries({ queryKey: ["time-blocks"] });
       void qc.invalidateQueries({ queryKey: ["telemetry"] });
       showToast(
-        `Calendar synced (${res.pushed_blocks} pushed, ${res.pulled_block_updates} updated, ${res.pulled_block_deletions} deleted, ${res.overlay_events_synced} overlay).`
+        `Calendar synced (${res.pushed_blocks} sent, ${res.pulled_block_updates} updated, ${res.pulled_block_deletions} removed, ${res.overlay_events_synced} busy events).`
       );
     } catch {
       navigate("/settings");
@@ -466,7 +466,7 @@ export function WorkspacePage() {
             className="inline-flex items-center gap-1.5 rounded-md border border-spark-border hover:bg-spark-subtle px-2.5 py-1.5 text-xs font-medium text-spark-ink"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${syncingGcal ? "animate-spin" : ""}`} />
-            <span className="hidden sm:inline">{gcalActive ? "Sync GCal" : "Connect GCal"}</span>
+            <span className="hidden sm:inline">{gcalActive ? "Sync Google" : "Connect Google"}</span>
           </button>
 
           {activeSeason && (
@@ -477,7 +477,7 @@ export function WorkspacePage() {
                 className="inline-flex items-center gap-1.5 rounded-md border border-spark-border hover:bg-spark-subtle px-2.5 py-1.5 text-xs font-medium text-spark-ink"
               >
                 <Share2 className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">Buddy link</span>
+                <span className="hidden md:inline">Share progress</span>
               </button>
 
               <button
@@ -490,7 +490,7 @@ export function WorkspacePage() {
                 }`}
               >
                 <ClipboardCheck className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Sunday review</span>
+                <span className="hidden sm:inline">Weekly review</span>
               </button>
             </div>
           )}
@@ -530,18 +530,18 @@ export function WorkspacePage() {
         </div>
       </header>
 
-      {/* In-app Sunday Review nudge banner */}
+      {/* In-app Weekly Review nudge banner */}
       {isSunday && activeSeason && (
         <div className="bg-spark-rail border-b border-spark-border px-4 py-1.5 flex items-center justify-between text-xs text-spark-ink">
           <span>
-            <strong>Sunday Review Reminder:</strong> Close out Week {activeSeason.current_week_number} with your 5-step audit and Calendar Cleanse.
+            <strong>Weekly Review Reminder:</strong> Wrap up Week {activeSeason.current_week_number} in 5 quick steps and get ready for next week.
           </span>
           <button
             type="button"
             onClick={() => navigate("/review")}
             className="font-bold text-spark-accent hover:underline"
           >
-            Open Review
+            Start Review
           </button>
         </div>
       )}
@@ -549,7 +549,7 @@ export function WorkspacePage() {
       {/* Main Content */}
       {seasonsQuery.isLoading ? (
         <div className="flex-1 flex items-center justify-center text-sm text-spark-muted">
-          Loading your 12-week Season workspace...
+          Loading your 12-week plan...
         </div>
       ) : !activeSeason ? (
         <div className="flex-1 flex items-center justify-center p-6 bg-spark-rail">
@@ -558,17 +558,17 @@ export function WorkspacePage() {
               <Target className="h-6 w-6" />
             </div>
             <h1 className="font-display text-2xl font-semibold text-spark-ink">
-              Start your first 12-week Season
+              Start your first 12-week plan
             </h1>
             <p className="text-sm text-spark-muted">
-              SPARK replaces vague yearly resolutions with focused 12-week execution sprints and 3 to 5 pinned goals.
+              Break big yearly goals into focused 12-week plans with 3 to 5 clear priorities.
             </p>
             <button
               type="button"
               onClick={() => setSeasonModalOpen(true)}
               className="w-full rounded-lg bg-spark-accent hover:bg-blue-800 text-white font-semibold py-2.5 text-sm"
             >
-              Create 12-Week Season
+              Create 12-Week Plan
             </button>
           </div>
         </div>
@@ -687,7 +687,7 @@ export function WorkspacePage() {
             }`}
           >
             <Activity className="h-4 w-4" />
-            Coach
+            Progress
           </button>
           <button
             type="button"
@@ -747,7 +747,7 @@ export function WorkspacePage() {
           onGoalCreated={() => {
             void qc.invalidateQueries({ queryKey: ["goals"] });
             void qc.invalidateQueries({ queryKey: ["telemetry"] });
-            showToast("Goal pinned to Season.");
+            showToast("Goal added to your plan.");
           }}
         />
       )}
@@ -777,10 +777,10 @@ export function WorkspacePage() {
           invalidateAll();
           showToast(
             res.block.is_fallback
-              ? "WOOP fallback activated — block resized to protect momentum."
+              ? "Backup plan activated — block shortened to keep your streak."
               : res.block.state === "SKIPPED"
-              ? "Skip logged for Sunday friction diagnostics."
-              : "Block rescheduled."
+              ? "Block skipped — reason saved for your weekly review."
+              : "Block moved to a new time."
           );
         }}
       />

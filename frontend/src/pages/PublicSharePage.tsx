@@ -12,7 +12,7 @@ export function PublicSharePage() {
   const { token } = useParams<{ token: string }>();
   const [data, setData] = useState<PublicShareData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [senderName, setSenderName] = useState("Accountability Buddy");
+  const [senderName, setSenderName] = useState("Friend");
   const [message, setMessage] = useState("");
   const [selectedEmoji, setSelectedEmoji] = useState("🔥");
   const [sending, setSending] = useState(false);
@@ -26,7 +26,7 @@ export function PublicSharePage() {
         const res = await apiFetch<PublicShareData>(`/share/${token}`, { skipAuth: true });
         if (active) setData(res);
       } catch {
-        if (active) setError("This accountability share link is invalid or has been disabled.");
+        if (active) setError("This share link is invalid or has been turned off.");
       }
     };
     void load();
@@ -76,7 +76,7 @@ export function PublicSharePage() {
         skipAuth: true,
         body: JSON.stringify({
           emoji: selectedEmoji,
-          sender_name: senderName.trim() || "Accountability Buddy",
+          sender_name: senderName.trim() || "Friend",
           message: message.trim() || undefined,
         }),
       });
@@ -108,7 +108,7 @@ export function PublicSharePage() {
   if (!data) {
     return (
       <div className="min-h-screen bg-spark-rail flex items-center justify-center text-sm text-spark-muted">
-        Loading accountability snapshot...
+        Loading shared progress...
       </div>
     );
   }
@@ -124,13 +124,13 @@ export function PublicSharePage() {
             <div className="flex items-center gap-2.5">
               <SparkLogo className="h-7 w-7" />
               <span className="font-display font-bold text-sm text-spark-ink">
-                SPARK Accountability
+                SPARK Progress Share
               </span>
             </div>
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center gap-1 text-xs text-spark-muted">
                 <Lock className="h-3.5 w-3.5" />
-                Private calendar details redacted
+                Private tasks & notes hidden
               </span>
               <ThemeToggle />
             </div>
@@ -147,7 +147,7 @@ export function PublicSharePage() {
             </div>
 
             <div className="rounded-xl bg-spark-rail border border-spark-border px-4 py-2.5 text-right">
-              <div className="text-xs text-spark-muted">Weekly Consistency</div>
+              <div className="text-xs text-spark-muted">Weekly Completion</div>
               <div
                 className={`text-2xl font-bold ${
                   healthy ? "text-spark-healthy" : "text-spark-caution"
@@ -161,14 +161,14 @@ export function PublicSharePage() {
 
         {/* Goal Progress Meters */}
         <div className="bg-spark-canvas rounded-2xl border border-spark-border p-6 space-y-4">
-          <h2 className="text-sm font-bold text-spark-ink">Season Goals Progress</h2>
+          <h2 className="text-sm font-bold text-spark-ink">Goal Progress</h2>
           <div className="space-y-3">
             {data.goals.map((g) => (
               <div key={g.id} className="rounded-xl border border-spark-border p-4 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-bold text-spark-ink">{g.title}</span>
                   <span className="text-xs font-semibold text-spark-muted">
-                    {g.completed_blocks} / {g.target_weekly_blocks} blocks
+                    {g.completed_blocks} / {g.target_weekly_blocks} sessions
                   </span>
                 </div>
                 <p className="text-xs text-spark-muted">{g.approach_statement}</p>

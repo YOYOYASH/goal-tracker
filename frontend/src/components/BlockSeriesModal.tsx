@@ -90,10 +90,10 @@ export function BlockSeriesModal({
             <div>
               <Dialog.Title className="font-display text-lg font-semibold text-spark-ink flex items-center gap-2">
                 <Repeat className="h-4 w-4 text-spark-accent" />
-                Recurring Implementation Intentions
+                Weekly Routines
               </Dialog.Title>
               <Dialog.Description className="text-xs text-spark-muted">
-                Templates materialize into concrete blocks for the active week and Sunday Review Calendar Cleanse.
+                Save sessions that repeat every week and add them to your calendar automatically.
               </Dialog.Description>
             </div>
             <Dialog.Close asChild>
@@ -105,7 +105,7 @@ export function BlockSeriesModal({
 
           {seriesList.length > 0 && (
             <div className="space-y-2">
-              <div className="text-xs font-bold text-spark-ink">Active Recurring Series</div>
+              <div className="text-xs font-bold text-spark-ink">Saved Weekly Routines</div>
               {seriesList.map((s) => (
                 <div
                   key={s.id}
@@ -132,13 +132,13 @@ export function BlockSeriesModal({
           )}
 
           <form onSubmit={handleCreate} className="space-y-3 pt-2 border-t border-spark-border">
-            <div className="text-xs font-bold text-spark-ink">New Recurring Template</div>
+            <div className="text-xs font-bold text-spark-ink">Add Weekly Routine</div>
             <input
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Morning Deep Work Block"
+              placeholder="e.g. Morning Deep Focus Session"
               className="w-full rounded-lg border border-spark-border px-3 py-2 text-sm"
             />
             <div className="flex flex-wrap gap-1.5">
@@ -206,14 +206,14 @@ export function BlockSeriesModal({
                 type="text"
                 value={whereStmt}
                 onChange={(e) => setWhereStmt(e.target.value)}
-                placeholder="Where (e.g. Study desk)"
+                placeholder="Where? (e.g. Study desk)"
                 className="rounded-lg border border-spark-border px-3 py-1.5 text-xs"
               />
               <input
                 type="text"
                 value={whatStmt}
                 onChange={(e) => setWhatStmt(e.target.value)}
-                placeholder="What first action?"
+                placeholder="First small step?"
                 className="rounded-lg border border-spark-border px-3 py-1.5 text-xs"
               />
             </div>
@@ -224,16 +224,16 @@ export function BlockSeriesModal({
                 onChange={(e) => setEnergy(e.target.value as EnergyLevel)}
                 className="rounded-lg border border-spark-border px-2.5 py-1.5 text-xs"
               >
-                <option value="HIGH">High Energy</option>
-                <option value="MEDIUM">Medium Energy</option>
-                <option value="LOW">Low Energy</option>
+                <option value="HIGH">High Focus</option>
+                <option value="MEDIUM">Medium Focus</option>
+                <option value="LOW">Low Focus</option>
               </select>
               <button
                 type="submit"
                 disabled={saving}
                 className="rounded-lg bg-spark-accent hover:bg-blue-800 text-white text-xs font-semibold px-4 py-2"
               >
-                {saving ? "Creating..." : "Create & Materialize Week"}
+                {saving ? "Saving..." : "Save & Add to This Week"}
               </button>
             </div>
           </form>

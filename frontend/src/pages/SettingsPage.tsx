@@ -96,7 +96,7 @@ export function SettingsPage() {
     });
     setLlmApiKey("");
     void qc.invalidateQueries({ queryKey: ["integration-settings"] });
-    showNotice("AI Coach credentials encrypted with AES-256 and saved.");
+    showNotice("AI Helper key encrypted and saved.");
   };
 
   const connectGoogleOAuth = async () => {
@@ -174,7 +174,7 @@ export function SettingsPage() {
           Back to Workspace
         </button>
         <div className="flex items-center gap-3">
-          <span className="text-xs font-semibold text-spark-muted">Integrations & Data Portability</span>
+          <span className="text-xs font-semibold text-spark-muted">Settings & Integrations</span>
           <ThemeToggle />
         </div>
       </header>
@@ -188,7 +188,7 @@ export function SettingsPage() {
 
         {/* Profile & Timezone */}
         <section className="bg-spark-canvas rounded-2xl border border-spark-border p-6 space-y-4">
-          <h2 className="text-base font-bold text-spark-ink">Profile & Local Timezone</h2>
+          <h2 className="text-base font-bold text-spark-ink">Profile & Time Zone</h2>
           <form onSubmit={saveProfile} className="grid sm:grid-cols-3 gap-3 items-end">
             <div className="space-y-1">
               <label className="text-xs font-semibold text-spark-ink">Full Name</label>
@@ -200,7 +200,7 @@ export function SettingsPage() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-spark-ink">IANA Timezone</label>
+              <label className="text-xs font-semibold text-spark-ink">Time Zone</label>
               <input
                 type="text"
                 value={timezone}
@@ -224,11 +224,11 @@ export function SettingsPage() {
             <div>
               <h2 className="text-base font-bold text-spark-ink flex items-center gap-2">
                 <Calendar className="h-4 w-4 text-spark-accent" />
-                Two-Way Google Calendar Connection
+                Google Calendar Sync
               </h2>
               <p className="text-xs text-spark-muted mt-0.5">
-                Syncs SPARK blocks to a dedicated "SPARK Time Blocks" secondary Google Calendar and
-                overlays primary/selected meetings as read-only busy slots.
+                Syncs your scheduled blocks to a dedicated &quot;SPARK Time Blocks&quot; Google Calendar and
+                shows your other calendar events as busy slots.
               </p>
             </div>
             <span
@@ -238,7 +238,7 @@ export function SettingsPage() {
                   : "bg-spark-subtle text-spark-muted"
               }`}
             >
-              {settingsQuery.data?.gcal_connected ? "OAuth Connected" : "Not Connected"}
+              {settingsQuery.data?.gcal_connected ? "Connected" : "Not Connected"}
             </span>
           </div>
 
@@ -250,7 +250,7 @@ export function SettingsPage() {
             >
               {settingsQuery.data?.gcal_connected
                 ? "Reconnect Google Account"
-                : "Connect Google Calendar (OAuth 2.0)"}
+                : "Connect Google Calendar"}
             </button>
 
             {(settingsQuery.data?.gcal_connected || settingsQuery.data?.gcal_ics_url) && (
@@ -283,7 +283,7 @@ export function SettingsPage() {
             <div className="grid sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-spark-ink">
-                  Overlay Calendar IDs (comma-separated)
+                  Other Calendars to Show as Busy (comma-separated)
                 </label>
                 <input
                   type="text"
@@ -295,7 +295,7 @@ export function SettingsPage() {
               </div>
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-spark-ink">
-                  ICS Feed URL Fallback (no OAuth required)
+                  Calendar Feed Link (ICS URL — optional)
                 </label>
                 <input
                   type="url"
@@ -310,21 +310,21 @@ export function SettingsPage() {
               type="submit"
               className="rounded-lg border border-spark-accent text-spark-accent hover:bg-blue-50 text-xs font-semibold px-4 py-2"
             >
-              Save Calendar Overlay / ICS Settings
+              Save Calendar Settings
             </button>
           </form>
         </section>
 
-        {/* AI Coach BYOK (AES-256 Encrypted) */}
+        {/* AI Helper Key (Encrypted) */}
         <section className="bg-spark-canvas rounded-2xl border border-spark-border p-6 space-y-4">
           <div>
             <h2 className="text-base font-bold text-spark-ink flex items-center gap-2">
               <KeyRound className="h-4 w-4 text-spark-accent" />
-              Read-Only AI Coach Provider (AES-256 Encrypted)
+              AI Helper Key (Optional, Encrypted)
             </h2>
             <p className="text-xs text-spark-muted mt-0.5">
-              Optional BYOK key for conversational synthesis. Deterministic telemetry audits always
-              work with zero key. Keys are encrypted at rest with AES-256-GCM.
+              Add your own AI API key for smarter replies, or leave blank to use built-in weekly
+              summaries. Your key is stored encrypted.
             </p>
           </div>
 
@@ -391,10 +391,10 @@ export function SettingsPage() {
           <div className="space-y-1">
             <h2 className="text-base font-bold text-spark-ink flex items-center gap-2">
               <Database className="h-4 w-4 text-spark-accent" />
-              Data Portability, Backups & Webhooks
+              Export Data & Backups
             </h2>
             <p className="text-xs text-spark-muted">
-              Download your full SPARK history anytime or subscribe downstream analytics webhooks.
+              Download all your goals and schedule anytime, or save a backup snapshot.
             </p>
           </div>
 
@@ -404,31 +404,31 @@ export function SettingsPage() {
               onClick={() => apiDownload("/exports/json", "spark-export.json")}
               className="inline-flex items-center gap-1.5 rounded-lg border border-spark-border hover:bg-slate-50 px-3 py-2 text-xs font-semibold"
             >
-              <Download className="h-3.5 w-3.5" /> Export Full JSON
+              <Download className="h-3.5 w-3.5" /> Export All Data (JSON)
             </button>
             <button
               type="button"
               onClick={() => apiDownload("/exports/csv", "spark-time-blocks.csv")}
               className="inline-flex items-center gap-1.5 rounded-lg border border-spark-border hover:bg-slate-50 px-3 py-2 text-xs font-semibold"
             >
-              <Download className="h-3.5 w-3.5" /> Export TimeBlocks CSV
+              <Download className="h-3.5 w-3.5" /> Export Schedule (CSV)
             </button>
             <button
               type="button"
               onClick={async () => {
                 const res = await apiFetch<{ file: string }>("/backups/run", { method: "POST" });
-                showNotice(`Rolling backup saved (${res.file}).`);
+                showNotice(`Backup saved (${res.file}).`);
               }}
               className="inline-flex items-center gap-1.5 rounded-lg border border-spark-border hover:bg-slate-50 px-3 py-2 text-xs font-semibold"
             >
-              Run Rolling Backup Now
+              Save Backup Now
             </button>
           </div>
 
           <div className="pt-3 border-t border-spark-border space-y-3">
             <div className="flex items-center gap-1.5 text-xs font-bold text-spark-ink">
               <Webhook className="h-3.5 w-3.5" />
-              Outbound Analytics Webhooks (HMAC-SHA256 Signed)
+              Webhooks (For Developers)
             </div>
 
             {webhooksQuery.data?.map((w) => (
