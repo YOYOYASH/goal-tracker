@@ -47,7 +47,7 @@ Open `http://localhost:5173`. You can register a fresh account or click **Explor
   - Root Directory: `backend` (see `render.yaml`)
   - Build Command: `pip install -r requirements.txt && alembic upgrade head`
   - Start Command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-  - Recommended env vars: `FRONTEND_URL=https://goal-tracker-xi-eight.vercel.app`, `CORS_ORIGINS=https://goal-tracker-xi-eight.vercel.app`, `DATABASE_URL` (Supabase Postgres Pooler URL — `postgres://`/`postgresql://` is automatically normalized to `postgresql+psycopg://` with `sslmode=require` and `prepare_threshold=None` for PgBouncer transaction mode `:6543`), `JWT_SECRET_KEY`, `ENCRYPTION_KEY`, and for Google Calendar OAuth: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI=https://goal-tracker-5qvy.onrender.com/api/integrations/gcal/callback`.
+  - Recommended env vars: `FRONTEND_URL=https://goal-tracker-xi-eight.vercel.app`, `CORS_ORIGINS=https://goal-tracker-xi-eight.vercel.app`, `DATABASE_URL` (Supabase Postgres Pooler URL — `postgres://`/`postgresql://` is automatically normalized to `postgresql+psycopg://` with `sslmode=require` and `prepare_threshold=None` for PgBouncer transaction mode `:6543`), `REDIS_URL` (Upstash Redis `rediss://...` URL, or `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` for Redis read-through caching & rate limiting), `JWT_SECRET_KEY`, `ENCRYPTION_KEY`, and for Google Calendar OAuth: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI=https://goal-tracker-5qvy.onrender.com/api/integrations/gcal/callback`.
 
 ## Verification
 

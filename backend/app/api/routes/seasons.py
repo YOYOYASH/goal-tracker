@@ -4,10 +4,11 @@ import uuid
 from datetime import timedelta
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import get_current_user
+from app.core.config import get_settings
 from app.core.security import generate_share_token
 from app.db.session import get_db
 from app.models.goal import Goal, RoadblockPlan, SupportArea
@@ -31,6 +32,7 @@ from app.schemas.season import (
 )
 from app.services.ai_coach import suggest_approach_framing_with_llm
 from app.services.approach_framing import evaluate_approach_framing_deterministic
+from app.services.cache import bump_user_namespace, cached_user_fetch, invalidate_share
 from app.services.seed import ensure_default_support_areas
 from app.services.telemetry import get_season_total_weeks, get_week_bounds
 
@@ -56,16 +58,30 @@ def _serialize_season(season: Season, user_tz: str) -> SeasonOut:
 
 @router.get("/seasons", response_model=List[SeasonOut])
 def list_seasons(
+    response: Response,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    seasons = (
-        db.query(Season)
-        .filter(Season.user_id == current_user.id)
-        .order_by(Season.is_active.desc(), Season.start_date.desc())
-        .all()
+    ttl = get_settings().cache_workspace_ttl_seconds
+
+    def _load():
+        seasons = (
+            db.query(Season)
+            .filter(Season.user_id == current_user.id)
+            .order_by(Season.is_active.desc(), Season.start_date.desc())
+            .all()
+        )
+        return [_serialize_season(s, current_user.timezone) for s in seasons]
+
+    return cached_user_fetch(
+        current_user.id,
+        ("goals",),
+        f"seasons:{current_user.timezone}",
+        ttl,
+        _load,
+        schema=List[SeasonOut],
+        response=response,
     )
-    return [_serialize_season(s, current_user.timezone) for s in seasons]
 
 
 @router.post("/seasons", response_model=SeasonOut, status_code=status.HTTP_201_CREATED)
@@ -91,6 +107,7 @@ def create_season(
     db.add(season)
     db.commit()
     db.refresh(season)
+    bump_user_namespace(current_user.id, "goals")
     return _serialize_season(season, current_user.timezone)
 
 
@@ -129,6 +146,8 @@ def update_season(
 
     db.commit()
     db.refresh(season)
+    bump_user_namespace(current_user.id, "goals")
+    invalidate_share(season.share_token)
     return _serialize_season(season, current_user.timezone)
 
 
@@ -148,6 +167,7 @@ def configure_season_share(
     if not season:
         raise HTTPException(status_code=404, detail="Season not found")
 
+    old_token = season.share_token
     if enable and (not season.share_token or regenerate):
         season.share_token = generate_share_token()
     elif not enable and regenerate:
@@ -156,32 +176,49 @@ def configure_season_share(
     season.share_enabled = enable
     db.commit()
     db.refresh(season)
+    bump_user_namespace(current_user.id, "goals")
+    invalidate_share(old_token)
+    invalidate_share(season.share_token)
     return _serialize_season(season, current_user.timezone)
 
 
 @router.get("/seasons/{season_id}/goals", response_model=List[GoalOut])
 def list_season_goals(
     season_id: uuid.UUID,
+    response: Response,
     include_archived: bool = False,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    season = (
-        db.query(Season)
-        .filter(Season.id == season_id, Season.user_id == current_user.id)
-        .first()
-    )
-    if not season:
-        raise HTTPException(status_code=404, detail="Season not found")
+    ttl = get_settings().cache_workspace_ttl_seconds
 
-    query = (
-        db.query(Goal)
-        .options(selectinload(Goal.roadblock_plans))
-        .filter(Goal.season_id == season.id)
+    def _load():
+        season = (
+            db.query(Season)
+            .filter(Season.id == season_id, Season.user_id == current_user.id)
+            .first()
+        )
+        if not season:
+            raise HTTPException(status_code=404, detail="Season not found")
+
+        query = (
+            db.query(Goal)
+            .options(selectinload(Goal.roadblock_plans))
+            .filter(Goal.season_id == season.id)
+        )
+        if not include_archived:
+            query = query.filter(Goal.is_archived.is_(False))
+        return query.order_by(Goal.sort_order.asc(), Goal.created_at.asc()).all()
+
+    return cached_user_fetch(
+        current_user.id,
+        ("goals",),
+        f"season_goals:{season_id}:{include_archived}",
+        ttl,
+        _load,
+        schema=List[GoalOut],
+        response=response,
     )
-    if not include_archived:
-        query = query.filter(Goal.is_archived.is_(False))
-    return query.order_by(Goal.sort_order.asc(), Goal.created_at.asc()).all()
 
 
 @router.post("/goals", response_model=GoalOut, status_code=status.HTTP_201_CREATED)
@@ -244,6 +281,8 @@ def create_goal(
         )
 
     db.commit()
+    bump_user_namespace(current_user.id, "goals")
+    invalidate_share(season.share_token)
     return (
         db.query(Goal)
         .options(selectinload(Goal.roadblock_plans))
@@ -276,6 +315,7 @@ def update_goal(
 
     db.commit()
     db.refresh(goal)
+    bump_user_namespace(current_user.id, "goals")
     return goal
 
 
@@ -295,6 +335,7 @@ def delete_goal(
         raise HTTPException(status_code=404, detail="Goal not found")
     db.delete(goal)
     db.commit()
+    bump_user_namespace(current_user.id, "goals", "planning")
 
 
 @router.post("/goals/{goal_id}/roadblocks", response_model=RoadblockPlanOut, status_code=status.HTTP_201_CREATED)
@@ -323,6 +364,7 @@ def add_roadblock_plan(
     db.add(rb)
     db.commit()
     db.refresh(rb)
+    bump_user_namespace(current_user.id, "goals")
     return rb
 
 
@@ -355,6 +397,7 @@ def delete_roadblock_plan(
         )
     db.delete(rb)
     db.commit()
+    bump_user_namespace(current_user.id, "goals")
 
 
 @router.post("/goals/approach-framing", response_model=ApproachFramingResponse)
@@ -379,24 +422,38 @@ async def check_approach_framing(
 
 @router.get("/support-areas", response_model=List[SupportAreaOut])
 def list_support_areas(
+    response: Response,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    areas = (
-        db.query(SupportArea)
-        .filter(SupportArea.user_id == current_user.id)
-        .order_by(SupportArea.is_default.desc(), SupportArea.created_at.asc())
-        .all()
-    )
-    if not areas:
-        areas = ensure_default_support_areas(db, current_user)
-        db.commit()
-    else:
-        before = [a.description for a in areas]
-        areas = ensure_default_support_areas(db, current_user)
-        if [a.description for a in areas] != before:
+    ttl = get_settings().cache_workspace_ttl_seconds
+
+    def _load():
+        areas = (
+            db.query(SupportArea)
+            .filter(SupportArea.user_id == current_user.id)
+            .order_by(SupportArea.is_default.desc(), SupportArea.created_at.asc())
+            .all()
+        )
+        if not areas:
+            areas = ensure_default_support_areas(db, current_user)
             db.commit()
-    return areas
+        else:
+            before = [a.description for a in areas]
+            areas = ensure_default_support_areas(db, current_user)
+            if [a.description for a in areas] != before:
+                db.commit()
+        return areas
+
+    return cached_user_fetch(
+        current_user.id,
+        ("goals",),
+        "support_areas",
+        ttl,
+        _load,
+        schema=List[SupportAreaOut],
+        response=response,
+    )
 
 
 @router.post("/support-areas", response_model=SupportAreaOut, status_code=status.HTTP_201_CREATED)
@@ -416,6 +473,7 @@ def create_support_area(
     db.add(area)
     db.commit()
     db.refresh(area)
+    bump_user_namespace(current_user.id, "goals")
     return area
 
 
@@ -437,6 +495,7 @@ def update_support_area(
         setattr(area, k, v.strip() if isinstance(v, str) else v)
     db.commit()
     db.refresh(area)
+    bump_user_namespace(current_user.id, "goals")
     return area
 
 
@@ -455,3 +514,4 @@ def delete_support_area(
         raise HTTPException(status_code=404, detail="Support Area not found")
     db.delete(area)
     db.commit()
+    bump_user_namespace(current_user.id, "goals", "planning")

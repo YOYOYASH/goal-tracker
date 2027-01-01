@@ -10,11 +10,13 @@ from sqlalchemy import inspect, text
 
 from app.api.routes import auth, coach, integrations, planning, reviews, seasons
 from app.core.config import get_settings
+from app.core.rate_limit import RateLimitMiddleware
 from app.db.base import Base
 from app.db.session import SessionLocal, engine
 from app.models.integrations import UserIntegrationSettings
 from app.models.user import User
 from app.services.backups import run_rolling_backup
+from app.services.cache import get_cache_store
 from app.services.gcal import sync_calendar_for_user
 
 
@@ -96,6 +98,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    app.add_middleware(RateLimitMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -111,7 +114,11 @@ def create_app() -> FastAPI:
 
     @app.get(f"{settings.api_prefix}/health", tags=["health"])
     def health():
-        return {"status": "ok", "service": settings.app_name}
+        return {
+            "status": "ok",
+            "service": settings.app_name,
+            "cache": get_cache_store().health_status(),
+        }
 
     app.include_router(auth.router, prefix=settings.api_prefix)
     app.include_router(seasons.router, prefix=settings.api_prefix)
